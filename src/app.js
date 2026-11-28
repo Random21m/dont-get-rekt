@@ -694,7 +694,7 @@ function renderSummary() {
       <div class="zap-cta">
         <div>
           <strong>Saved you from a future mistake?</strong>
-          <p>Value-4-Value: zap sats directly to <code>${esc(SITE_CONFIG.lightningAddress)}</code> — no ads, no trackers.</p>
+          <p>Value-4-Value: zap sats directly to <code class="ln-inline" title="${esc(SITE_CONFIG.lightningAddress)}">${renderShortLightningHtml(SITE_CONFIG.lightningAddress)}</code> — no ads, no trackers.</p>
         </div>
         <div class="zap-btns">
           <button class="btn btn-primary btn-sm" data-open-modal="zap" type="button">⚡ Zap Sats</button>
@@ -704,6 +704,37 @@ function renderSummary() {
     </section>
 
     ${renderSponsorBar()}
+  `;
+}
+
+function renderShortLightningHtml(addr) {
+  const at = addr.indexOf("@");
+  if (at === -1) return esc(addr);
+  const user = addr.slice(0, at);
+  const domain = addr.slice(at + 1);
+  const shortUser = user.length > 18 ? `${user.slice(0, 9)}…${user.slice(-4)}` : user;
+  return `<span class="ln-user">${esc(shortUser)}</span><span class="ln-domain">@${esc(domain)}</span>`;
+}
+
+function renderLightningBox(addr) {
+  return `
+    <div class="ln-address-wrap">
+      <button
+        class="ln-pill"
+        id="copy-ln-pill"
+        type="button"
+        title="Click to copy full Lightning address: ${esc(addr)}"
+        aria-label="Copy full Lightning address ${esc(addr)}"
+      >
+        <span class="ln-pill-icon" aria-hidden="true">⚡</span>
+        <span class="ln-pill-addr">${renderShortLightningHtml(addr)}</span>
+        <span class="ln-pill-action" id="ln-pill-action">Copy</span>
+      </button>
+      <details class="ln-full-details" id="ln-full-details">
+        <summary>Show full address</summary>
+        <div class="ln-full-box copy-target" title="Click to select full address">${esc(addr)}</div>
+      </details>
+    </div>
   `;
 }
 
@@ -720,7 +751,7 @@ function openModal(kind) {
       <div class="support-qr-wrap">
         <img src="${esc(SITE_CONFIG.supportQrPath)}" alt="Lightning support QR code" width="210" height="210" />
       </div>
-      <div class="mono-box copy-target" title="Click to select">${esc(SITE_CONFIG.lightningAddress)}</div>
+      ${renderLightningBox(SITE_CONFIG.lightningAddress)}
       <div class="cta-row">
         <button class="btn btn-primary btn-sm" id="copy-ln" type="button">Copy Lightning Address</button>
         <a class="btn btn-secondary btn-sm" href="lightning:${esc(SITE_CONFIG.lightningAddress)}">Open Wallet</a>
@@ -743,8 +774,8 @@ function openModal(kind) {
         )
         .join("")}
       </div>
-      <p class="muted">Reach out to <strong>${esc(SITE_CONFIG.sponsorEmailOrContact)}</strong> or zap directly to:</p>
-      <div class="mono-box copy-target" title="Click to select">${esc(SITE_CONFIG.lightningAddress)}</div>
+      <p class="muted">Reach out to <strong>${esc(SITE_CONFIG.sponsorEmailOrContact)}</strong> or zap directly:</p>
+      ${renderLightningBox(SITE_CONFIG.lightningAddress)}
       <div class="cta-row">
         <button class="btn btn-primary btn-sm" id="copy-ln" type="button">Copy Lightning Address</button>
         <a class="btn btn-secondary btn-sm" href="lightning:${esc(SITE_CONFIG.lightningAddress)}">Open Wallet</a>
@@ -755,18 +786,30 @@ function openModal(kind) {
 
   modal.hidden = false;
   document.getElementById("modal-close")?.focus();
-  const copyLn = document.getElementById("copy-ln");
-  if (copyLn) {
-    copyLn.addEventListener("click", async () => {
-      sfx.click();
-      try {
-        await navigator.clipboard.writeText(SITE_CONFIG.lightningAddress);
-        document.getElementById("ln-copied").textContent = "Copied Lightning address!";
-      } catch {
-        document.getElementById("ln-copied").textContent = SITE_CONFIG.lightningAddress;
-      }
-    });
-  }
+
+  const handleCopyLn = async () => {
+    sfx.click();
+    const statusEl = document.getElementById("ln-copied");
+    const pillEl = document.getElementById("copy-ln-pill");
+    const badgeEl = document.getElementById("ln-pill-action");
+    try {
+      await navigator.clipboard.writeText(SITE_CONFIG.lightningAddress);
+      if (statusEl) statusEl.textContent = "✓ Copied full Lightning address!";
+      if (pillEl) pillEl.classList.add("ln-pill-copied");
+      if (badgeEl) badgeEl.textContent = "✓ Copied";
+      setTimeout(() => {
+        if (pillEl) pillEl.classList.remove("ln-pill-copied");
+        if (badgeEl) badgeEl.textContent = "Copy";
+      }, 2200);
+    } catch {
+      const details = document.getElementById("ln-full-details");
+      if (details) details.open = true;
+      if (statusEl) statusEl.textContent = "Select and copy the full address above.";
+    }
+  };
+
+  document.getElementById("copy-ln")?.addEventListener("click", handleCopyLn);
+  document.getElementById("copy-ln-pill")?.addEventListener("click", handleCopyLn);
 }
 
 function closeModal() {

@@ -1110,8 +1110,135 @@ mark.diff-bad {
   padding: 0 32px;
 }
 
+#modal-body p.muted {
+  margin: 12px 0 8px;
+  font-size: 0.9rem;
+}
+
+#modal-body .cta-row {
+  margin-top: 14px;
+}
+
 .copy-target {
   user-select: all;
+}
+
+.ln-address-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.ln-pill {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #07090c;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: clamp(0.76rem, 2.8vw, 0.88rem);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.ln-pill:hover {
+  border-color: var(--orange);
+  background: #0c1016;
+}
+
+.ln-pill.ln-pill-copied {
+  border-color: var(--green);
+}
+
+.ln-pill-icon {
+  color: var(--orange);
+  flex-shrink: 0;
+}
+
+.ln-pill-addr {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.ln-domain {
+  color: var(--orange);
+}
+
+.ln-pill-action {
+  flex-shrink: 0;
+  font-family: var(--sans);
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.ln-pill:hover .ln-pill-action {
+  color: var(--text);
+  border-color: var(--orange);
+}
+
+.ln-pill.ln-pill-copied .ln-pill-action {
+  color: var(--green);
+  border-color: var(--green);
+  background: rgba(56, 217, 150, 0.12);
+}
+
+.ln-full-details {
+  width: 100%;
+}
+
+.ln-full-details summary {
+  list-style: none;
+  cursor: pointer;
+  font-size: 0.76rem;
+  color: var(--muted);
+  text-align: center;
+  padding: 2px 0;
+  user-select: none;
+}
+
+.ln-full-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.ln-full-details summary:hover {
+  color: var(--text);
+}
+
+.ln-full-box {
+  margin-top: 6px;
+  padding: 8px 10px;
+  background: #07090c;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  line-height: 1.45;
+  color: var(--muted);
+  text-align: left;
+  word-break: break-all;
+  overflow-wrap: anywhere;
+}
+
+.ln-inline {
+  white-space: nowrap;
+  font-size: 0.84rem;
 }
 
 #modal-body .tier-item,
@@ -1158,6 +1285,17 @@ mark.diff-bad {
     padding: 18px 14px;
   }
 
+  .ln-pill {
+    padding: 9px 10px;
+    gap: 8px;
+    font-size: 0.74rem;
+  }
+
+  .ln-pill-action {
+    padding: 2px 8px;
+    font-size: 0.7rem;
+  }
+
   .hud {
     flex-wrap: wrap;
     gap: 8px;
@@ -1181,6 +1319,8 @@ mark.diff-bad {
 
   .progress-fill,
   .btn,
+  .ln-pill,
+  .ln-pill-action,
   .guide-item summary::after {
     transition: none;
   }
