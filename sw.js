@@ -1,4 +1,4 @@
-const CACHE = "dont-get-rekt-v8";
+const CACHE = "dont-get-rekt-v9";
 const ASSETS = [
   "./",
   "./index.html",
@@ -30,9 +30,18 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
+// Network-first with offline cache fallback so new releases load immediately online
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   event.respondWith(
-    caches.match(event.request).then((cached) => cached || fetch(event.request))
+    fetch(event.request)
+      .then((res) => {
+        if (res && res.ok && new URL(event.request.url).origin === self.location.origin) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(event.request, copy)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => caches.match(event.request))
   );
 });
