@@ -5,8 +5,10 @@
 An offline-first, zero-tracking Bitcoin self-custody survival game. Instead of boring quizzes, you inspect real-looking attack screens—clipboard vanity swaps, lied-to laptop vs. hardware signer change outputs, fake support DMs, tampered SHA-256 releases, 546-sat dust attacks, fat-fingered miner fees, and 2-of-3 multisig house-fire recovery.
 
 ## Features
-* **Daily 5-Crisis Gauntlet** (Wordle-style date-seeded run — same 5 attacks worldwide each day)
-* **Full 10-Crisis Campaign + ⚡ 20s Panic Mode** covering malware, hardware signing, social engineering, binary verification, coin control, fees, disaster recovery, phishing, giveaway scams, and cloud seed leaks
+* **CSPRNG Procedural Engine (`crypto.getRandomValues`):** Every run generates brand-new Bech32 addresses, 64-char SHA-256 hashes, hardware signer screens, fee math, Lightning invoices, and UTXO puzzles—randomly mixing **subtle attacks** with **100% legitimate transactions** behind neutral shuffled buttons.
+* **Daily 5-Crisis Gauntlet** (Wordle-style date-seeded run — same 5 unpredictable crises worldwide each day)
+* **♾️ Endless "Survive Until Rekt" Mode + ⚡ 20s Panic Mode** (infinite CSPRNG stream that speeds up as your streak climbs)
+* **12-Crisis Full Drill** mixing 8 procedural generators and 12 curated real-world Bitcoin crises
 * **1-Tap Shareable Scorecard** (copyable `🟩🟥` grid for X/Nostr + downloadable 1200×630 PNG report card)
 * **100% Static & Offline PWA** — vanilla HTML/JS/CSS, zero external CDNs, zero accounts, zero analytics, zero real keys
 

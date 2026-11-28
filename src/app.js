@@ -1,24 +1,26 @@
 import { SITE_CONFIG } from "./config.js";
 import { sfx } from "./audio.js";
 import {
-  SCENARIOS,
   STARTING_STACK_BTC,
-  getDailyScenarios,
+  FIELD_GUIDE_TOPICS,
   getDayNumber,
+  generateRun,
+  generateNextEndlessCrisis,
   evaluateAction,
 } from "./scenarios.js";
 import { buildShareText, getRank, renderScorecardCanvas } from "./scorecard.js";
 
-const STORAGE_KEY = "dont_get_rekt_stats_v1";
+const STORAGE_KEY = "dont_get_rekt_stats_v2";
 
 const state = {
   screen: "home", // home | play | debrief | summary
-  mode: "daily", // daily | campaign
+  mode: "daily", // daily | endless | drill
   panicMode: false,
   timeLeft: 20,
   timerId: null,
   dayNum: getDayNumber(),
   queue: [],
+  recentFamilies: [],
   index: 0,
   stackBtc: STARTING_STACK_BTC,
   results: [],
@@ -38,7 +40,9 @@ function stopTimer() {
 function startTimerIfPanic() {
   stopTimer();
   if (!state.panicMode || state.screen !== "play") return;
-  state.timeLeft = 20;
+  // Slightly tighter clock as endless rounds climb (20s -> min 12s)
+  const base = state.mode === "endless" ? Math.max(12, 20 - Math.floor(state.index / 4)) : 20;
+  state.timeLeft = base;
   state.timerId = setInterval(() => {
     state.timeLeft -= 1;
     const el = document.getElementById("panic-clock");
@@ -57,14 +61,13 @@ function handleTimeout() {
   const scenario = state.queue[state.index];
   if (!scenario || state.screen !== "play") return;
   state.stackBtc = Math.max(0, +(state.stackBtc - scenario.stakeBtc).toFixed(8));
-  const outcome = {
+  state.lastOutcome = {
     survived: false,
     title: "REKT — FROZE UNDER PRESSURE",
-    text: `You ran out of time in Panic Mode and failed to act cleanly on "${scenario.title}". Practice calmly first, then come back to beat the 20-second clock!`,
+    text: `You ran out of time in Panic Mode on "${scenario.title}" and lost ${scenario.stakeBtc.toFixed(2)} BTC.`,
     lostBtc: scenario.stakeBtc,
     scenario,
   };
-  state.lastOutcome = outcome;
   state.results.push({ scenario, survived: false, lostBtc: scenario.stakeBtc });
   sfx.rekt();
   state.screen = "debrief";
@@ -84,6 +87,9 @@ function saveRunStats(mode, dayNum, survived, total, stackBtc) {
     const stats = loadStats();
     stats.runs = (stats.runs || 0) + 1;
     stats.bestStack = Math.max(stats.bestStack || 0, stackBtc);
+    if (mode === "endless") {
+      stats.bestEndless = Math.max(stats.bestEndless || 0, survived);
+    }
     if (mode === "daily") {
       stats.lastDailyDay = dayNum;
       stats.lastDailyScore = `${survived}/${total}`;
@@ -97,7 +103,7 @@ function saveRunStats(mode, dayNum, survived, total, stackBtc) {
     }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(stats));
   } catch {
-    // Ignore storage failures in private browsing
+    // Ignore private browsing storage restrictions
   }
 }
 
@@ -110,9 +116,7 @@ function esc(str) {
 }
 
 function renderDiffPair(a, b, highlight) {
-  if (!highlight) {
-    return { leftHtml: esc(a), rightHtml: esc(b) };
-  }
+  if (!highlight) return { leftHtml: esc(a), rightHtml: esc(b) };
   let leftHtml = "";
   let rightHtml = "";
   const len = Math.max(a.length, b.length);
@@ -130,6 +134,12 @@ function renderDiffPair(a, b, highlight) {
   return { leftHtml, rightHtml };
 }
 
+function resetScenarioInteraction() {
+  state.hardwareInspected = false;
+  state.diffRevealed = false;
+  state.selectedUtxos = new Set();
+}
+
 function startRun(mode) {
   sfx.click();
   stopTimer();
@@ -137,25 +147,36 @@ function startRun(mode) {
   state.index = 0;
   state.stackBtc = STARTING_STACK_BTC;
   state.results = [];
+  state.recentFamilies = [];
   state.lastOutcome = null;
   resetScenarioInteraction();
 
   if (mode === "daily") {
-    const daily = getDailyScenarios(new Date(), 5);
-    state.dayNum = daily.dayNum;
-    state.queue = daily.scenarios;
+    const run = generateRun({ mode: "daily", count: 5 });
+    state.dayNum = run.dayNum;
+    state.queue = run.scenarios;
+  } else if (mode === "drill") {
+    const run = generateRun({ mode: "drill", count: 12 });
+    state.dayNum = run.dayNum;
+    state.queue = run.scenarios;
   } else {
-    state.queue = [...SCENARIOS];
+    const first = generateNextEndlessCrisis([]);
+    state.recentFamilies.push(first.family);
+    state.queue = [first];
   }
+
   state.screen = "play";
   render();
   startTimerIfPanic();
 }
 
-function resetScenarioInteraction() {
-  state.hardwareInspected = false;
-  state.diffRevealed = false;
-  state.selectedUtxos = new Set();
+function finishRun() {
+  stopTimer();
+  const survived = state.results.filter((r) => r.survived).length;
+  saveRunStats(state.mode, state.dayNum, survived, state.results.length, state.stackBtc);
+  state.screen = "summary";
+  if (state.results.length > 0 && survived === state.results.length) sfx.victory();
+  render();
 }
 
 function handleAction(actionId) {
@@ -186,18 +207,31 @@ function handleAction(actionId) {
 function nextScenario() {
   sfx.click();
   stopTimer();
-  state.index += 1;
   resetScenarioInteraction();
+
+  if (state.mode === "endless") {
+    if (state.stackBtc <= 0) {
+      finishRun();
+      return;
+    }
+    state.index += 1;
+    const next = generateNextEndlessCrisis(state.recentFamilies);
+    state.recentFamilies.push(next.family);
+    state.queue.push(next);
+    state.screen = "play";
+    render();
+    startTimerIfPanic();
+    return;
+  }
+
+  state.index += 1;
   if (state.index >= state.queue.length) {
-    const survived = state.results.filter((r) => r.survived).length;
-    saveRunStats(state.mode, state.dayNum, survived, state.results.length, state.stackBtc);
-    state.screen = "summary";
-    if (survived === state.results.length) sfx.victory();
+    finishRun();
   } else {
     state.screen = "play";
+    render();
+    startTimerIfPanic();
   }
-  render();
-  startTimerIfPanic();
 }
 
 function renderSponsorBar() {
@@ -225,25 +259,29 @@ function renderHome() {
   const dailyNum = getDayNumber();
   return `
     <section class="panel hero">
-      <div class="eyebrow">OFFLINE BITCOIN SELF-CUSTODY SIMULATOR · ZERO TRACKING</div>
+      <div class="eyebrow">ENTROPY-GENERATED BITCOIN SURVIVAL · ZERO TRACKING</div>
       <h1>DON'T GET <span class="accent-red">REKT</span></h1>
       <p class="lead">
-        You start with <strong>2.10 BTC</strong> (simulated). Survive real-world clipboard malware,
-        evil change outputs, fake support DMs, tampered binaries, dust attacks, and house fires.
+        You start with <strong>2.10 BTC</strong> (simulated). Every run uses fresh CSPRNG addresses,
+        hashes, fees, and UTXOs—mixing <strong>real attacks</strong> with <strong>clean transactions</strong>.
+        Inspect carefully: blindly clicking Reject fails too!
       </p>
 
       <div class="cta-row">
         <button class="btn btn-primary" data-start="daily" type="button">
-          ▶ Play Daily Gauntlet #${dailyNum} <span class="btn-sub">5 Crises · 3 min</span>
+          ▶ Daily Gauntlet #${dailyNum} <span class="btn-sub">5 Crises</span>
         </button>
-        <button class="btn btn-secondary" data-start="campaign" type="button">
-          Full Campaign <span class="btn-sub">All ${SCENARIOS.length} Crises</span>
+        <button class="btn btn-endless" data-start="endless" type="button">
+          ♾️ Endless Mode <span class="btn-sub">Survive Until Rekt</span>
+        </button>
+        <button class="btn btn-secondary" data-start="drill" type="button">
+          12-Crisis Drill <span class="btn-sub">Full Random</span>
         </button>
       </div>
 
       <label class="panic-toggle">
         <input type="checkbox" id="toggle-panic" ${state.panicMode ? "checked" : ""} />
-        <span>⚡ <strong>Panic Mode</strong> (20-second countdown per crisis)</span>
+        <span>⚡ <strong>Panic Mode</strong> (20s countdown — speeds up in Endless!)</span>
       </label>
 
       ${
@@ -251,28 +289,28 @@ function renderHome() {
           ? `<div class="stats-strip">
                <span>Runs: <strong>${stats.runs}</strong></span>
                <span>Daily Streak: <strong>${stats.dailyStreak || 0}</strong></span>
-               <span>Best Stack Saved: <strong>${(stats.bestStack || 0).toFixed(2)} BTC</strong></span>
+               <span>Best Endless: <strong>${stats.bestEndless || 0} survived</strong></span>
              </div>`
           : `<div class="stats-strip">
-               <span>100% Client-Side</span>
+               <span>CSPRNG Entropy</span>
+               <span>Attack OR Legit</span>
                <span>Zero Real Keys</span>
-               <span>Shareable Scorecard</span>
              </div>`
       }
     </section>
 
     <section class="grid-3">
       <article class="mini-card">
-        <h3>1. Inspect, Don't Guess</h3>
-        <p>Compare addresses, toggle hardware screens, verify SHA-256 hashes, and pick UTXOs like real self-custody.</p>
+        <h3>1. Seedphrase-Grade Random</h3>
+        <p>Every run generates brand-new Bech32 addresses, 64-char SHA-256 hashes, hardware outputs, and Lightning invoices.</p>
       </article>
       <article class="mini-card">
-        <h3>2. Lose Fake Sats Here</h3>
-        <p>Learn the exact attacks that drain real wallets—before a real mistake costs you your stack.</p>
+        <h3>2. Real Traps & Clean Txs</h3>
+        <p>Buttons are neutral and shuffled. Some screens are traps; some are 100% legit. Inspect—don't guess!</p>
       </article>
       <article class="mini-card">
-        <h3>3. Flex Your Score</h3>
-        <p>Share your Daily 🟩🟥 grid or PNG Report Card on X & Nostr and challenge your Bitcoin friends.</p>
+        <h3>3. Flex Your Streak</h3>
+        <p>Share your Daily 🟩🟥 grid or Endless Survival PNG Report Card on X & Nostr.</p>
       </article>
     </section>
 
@@ -282,15 +320,14 @@ function renderHome() {
       <div class="eyebrow">FREE SELF-CUSTODY FIELD GUIDE</div>
       <h2>How Normal People Lose Bitcoin — And How To Stay Safe</h2>
       <p class="muted">
-        Every attack inside <strong>DON'T GET REKT</strong> is based on real incidents that cost Bitcoiners their savings.
-        Play above to build muscle memory, or review the checklist below:
+        Every procedural and situational crisis in <strong>DON'T GET REKT</strong> is modeled on real-world attacks.
       </p>
       <div class="guide-grid">
-        ${SCENARIOS.map(
-          (sc) => `
+        ${FIELD_GUIDE_TOPICS.map(
+          (t) => `
             <details class="guide-item">
-              <summary><span class="cat-badge">${esc(sc.category)}</span> ${esc(sc.title)}</summary>
-              <p>${esc(sc.brief)}</p>
+              <summary><span class="cat-badge">${esc(t.category)}</span> ${esc(t.title)}</summary>
+              <p>${esc(t.brief)}</p>
             </details>
           `
         ).join("")}
@@ -316,7 +353,7 @@ function renderEvidence(scenario) {
         </div>
         <div class="evidence-tools">
           <button class="btn-tiny" id="toggle-diff" type="button">
-            ${state.diffRevealed ? "Hide Character Magnifier" : "🔍 Inspect Character-by-Character"}
+            ${state.diffRevealed ? "Hide Diff Magnifier" : "🔍 Highlight Differences"}
           </button>
           <span class="hint">${esc(ev.hint)}</span>
         </div>
@@ -340,10 +377,7 @@ function renderEvidence(scenario) {
             ${
               state.hardwareInspected
                 ? ev.deviceLines
-                    .map(
-                      (l) =>
-                        `<div class="mock-row ${l.v.includes("EXTERNAL") ? "row-danger" : ""}"><span>${esc(l.k)}</span><code>${esc(l.v)}</code></div>`
-                    )
+                    .map((l) => `<div class="mock-row"><span>${esc(l.k)}</span><code>${esc(l.v)}</code></div>`)
                     .join("")
                 : `<div class="hw-locked">
                      <p>Device waiting for verification...</p>
@@ -403,12 +437,9 @@ function renderEvidence(scenario) {
   if (ev.type === "tx-summary") {
     return `
       <div class="evidence-box">
-        <div class="mock-bar">RAW TRANSACTION SUMMARY</div>
+        <div class="mock-bar">INSPECTION SUMMARY</div>
         ${ev.rows
-          .map(
-            (r) =>
-              `<div class="mock-row ${r.warn ? "row-danger" : ""}"><span>${esc(r.k)}</span><code>${esc(r.v)}</code></div>`
-          )
+          .map((r) => `<div class="mock-row"><span>${esc(r.k)}</span><code>${esc(r.v)}</code></div>`)
           .join("")}
       </div>
     `;
@@ -417,7 +448,7 @@ function renderEvidence(scenario) {
   if (ev.type === "checklist") {
     return `
       <div class="evidence-box">
-        <div class="mock-bar">RECOVERY INVENTORY</div>
+        <div class="mock-bar">SITUATION DETAILS</div>
         <ul class="inv-list">
           ${ev.items.map((item) => `<li>${esc(item)}</li>`).join("")}
         </ul>
@@ -431,7 +462,7 @@ function renderEvidence(scenario) {
         <div class="email-meta"><strong>From:</strong> <code>${esc(ev.from)}</code></div>
         <div class="email-meta"><strong>Subject:</strong> ${esc(ev.subject)}</div>
         <p class="email-body">${esc(ev.body)}</p>
-        <div class="fake-link">${esc(ev.cta)}</div>
+        <div class="mono-box">${esc(ev.cta)}</div>
       </div>
     `;
   }
@@ -440,6 +471,12 @@ function renderEvidence(scenario) {
 }
 
 function renderHudPips() {
+  if (state.mode === "endless") {
+    return state.results
+      .slice(-10)
+      .map((r) => `<span class="pip ${r.survived ? "pip-ok" : "pip-bad"}"></span>`)
+      .join("");
+  }
   return state.queue
     .map((_, i) => {
       if (i < state.results.length) {
@@ -455,17 +492,28 @@ function renderHudPips() {
 
 function renderPlay() {
   const scenario = state.queue[state.index];
-  const pct = Math.round(((state.index + 1) / state.queue.length) * 100);
+  const isEndless = state.mode === "endless";
+  const survivedSoFar = state.results.filter((r) => r.survived).length;
+  const pct = isEndless
+    ? Math.min(100, Math.round((state.stackBtc / STARTING_STACK_BTC) * 100))
+    : Math.round(((state.index + 1) / state.queue.length) * 100);
+
   return `
     <div class="hud">
       <div class="hud-left">
-        <span class="hud-label">${state.mode === "daily" ? `DAILY #${state.dayNum}` : "CAMPAIGN"}</span>
-        <strong>${state.index + 1} / ${state.queue.length}</strong>
+        <span class="hud-label">${
+          state.mode === "daily"
+            ? `DAILY #${state.dayNum}`
+            : isEndless
+              ? `ENDLESS · ROUND ${state.index + 1}`
+              : "12-CRISIS DRILL"
+        }</span>
+        <strong>${isEndless ? `${survivedSoFar} survived` : `${state.index + 1} / ${state.queue.length}`}</strong>
         <span class="pip-row" aria-hidden="true">${renderHudPips()}</span>
       </div>
       <div class="hud-right">
         ${state.panicMode ? `<span id="panic-clock" class="clock-pill">⏱ ${state.timeLeft}s</span>` : ""}
-        <div class="stack-pill">
+        <div class="stack-pill ${state.stackBtc <= 0.6 ? "stack-hurt" : ""}">
           STACK: <strong>${state.stackBtc.toFixed(2)} BTC</strong>
         </div>
       </div>
@@ -475,7 +523,7 @@ function renderPlay() {
     <section class="panel scenario-card">
       <div class="scenario-top">
         <span class="cat-badge">${esc(scenario.category)}</span>
-        <span class="stake-badge">AT RISK: ${scenario.stakeBtc.toFixed(2)} BTC</span>
+        <span class="stake-badge">STAKES: UP TO ${scenario.stakeBtc.toFixed(2)} BTC</span>
       </div>
       <h2>${esc(scenario.title)}</h2>
       <p class="brief">${esc(scenario.brief)}</p>
@@ -486,7 +534,7 @@ function renderPlay() {
         ${scenario.actions
           .map(
             (a) => `
-              <button class="btn btn-${a.style}" data-action="${esc(a.id)}" type="button">
+              <button class="btn btn-choice" data-action="${esc(a.id)}" type="button">
                 ${esc(a.label)}
               </button>
             `
@@ -500,11 +548,15 @@ function renderPlay() {
 function renderDebrief() {
   const out = state.lastOutcome;
   const remedy = SITE_CONFIG.remedies[out.scenario.remedyKey];
+  const isEndless = state.mode === "endless";
+  const endlessDead = isEndless && state.stackBtc <= 0;
+  const isLastFixed = !isEndless && state.index + 1 >= state.queue.length;
+
   return `
     <div class="hud">
-      <div>
+      <div class="hud-left">
         <span class="hud-label">DEBRIEF</span>
-        <strong>${state.index + 1} / ${state.queue.length}</strong>
+        <strong>${isEndless ? `Round ${state.index + 1}` : `${state.index + 1} / ${state.queue.length}`}</strong>
       </div>
       <div class="stack-pill ${out.survived ? "" : "stack-hurt"}">
         STACK: <strong>${state.stackBtc.toFixed(2)} BTC</strong>
@@ -512,7 +564,9 @@ function renderDebrief() {
     </div>
 
     <section class="panel debrief-card ${out.survived ? "debrief-ok" : "debrief-bad"}">
-      <div class="outcome-pill">${out.survived ? "✓ STACK DEFENDED" : `✗ LOST ${out.lostBtc.toFixed(2)} BTC`}</div>
+      <div class="outcome-pill">${
+        out.survived ? "✓ RIGHT CALL — STACK INTACT" : `✗ LOST ${out.lostBtc.toFixed(2)} BTC`
+      }</div>
       <h2>${esc(out.title)}</h2>
       <p class="brief">${esc(out.text)}</p>
 
@@ -538,8 +592,15 @@ function renderDebrief() {
 
       <div class="action-row">
         <button class="btn btn-primary" id="next-btn" type="button">
-          ${state.index + 1 >= state.queue.length ? "View Final Report Card →" : "Next Crisis →"}
+          ${endlessDead || isLastFixed ? "View Final Report Card →" : "Next Crisis →"}
         </button>
+        ${
+          isEndless && !endlessDead
+            ? `<button class="btn btn-secondary" id="cashout-btn" type="button">
+                 🏁 Cash Out & Save Scorecard
+               </button>`
+            : ""
+        }
       </div>
     </section>
   `;
@@ -548,7 +609,7 @@ function renderDebrief() {
 function renderSummary() {
   const survived = state.results.filter((r) => r.survived).length;
   const total = state.results.length;
-  const rank = getRank(survived, total);
+  const rank = getRank(survived, total, state.mode);
   const shareText = buildShareText({
     mode: state.mode,
     dayNum: state.dayNum,
@@ -561,7 +622,13 @@ function renderSummary() {
 
   return `
     <section class="panel summary-card">
-      <div class="eyebrow">${state.mode === "daily" ? `DAILY GAUNTLET #${state.dayNum} COMPLETE` : "FULL CAMPAIGN COMPLETE"}</div>
+      <div class="eyebrow">${
+        state.mode === "daily"
+          ? `DAILY GAUNTLET #${state.dayNum} COMPLETE`
+          : state.mode === "endless"
+            ? "ENDLESS SURVIVAL COMPLETE"
+            : "12-CRISIS DRILL COMPLETE"
+      }</div>
       <h2 class="rank-title" style="color:${rank.color}">${esc(rank.title)}</h2>
       <div class="summary-metrics">
         <div class="metric"><span>SURVIVED</span><strong>${survived} / ${total}</strong></div>
@@ -585,10 +652,10 @@ function renderSummary() {
       <div class="breakdown-list">
         ${state.results
           .map(
-            (r) => `
+            (r, idx) => `
               <div class="breakdown-row">
                 <span class="${r.survived ? "txt-ok" : "txt-bad"}">${r.survived ? "✓" : "✗"}</span>
-                <span>${esc(r.scenario.title)}</span>
+                <span>#${idx + 1} ${esc(r.scenario.title)}</span>
                 <span class="muted">${r.survived ? "Defended" : `-${r.lostBtc.toFixed(2)} BTC`}</span>
               </div>
             `
@@ -743,17 +810,18 @@ function bindEvents() {
     });
   });
 
-  const nextBtn = document.getElementById("next-btn");
-  if (nextBtn) nextBtn.addEventListener("click", nextScenario);
+  document.getElementById("next-btn")?.addEventListener("click", nextScenario);
+  document.getElementById("cashout-btn")?.addEventListener("click", () => {
+    sfx.click();
+    finishRun();
+  });
 
-  const playAgain = document.getElementById("play-again");
-  if (playAgain) {
-    playAgain.addEventListener("click", () => {
-      sfx.click();
-      state.screen = "home";
-      render();
-    });
-  }
+  document.getElementById("play-again")?.addEventListener("click", () => {
+    sfx.click();
+    stopTimer();
+    state.screen = "home";
+    render();
+  });
 
   const copyShare = document.getElementById("copy-share");
   if (copyShare) {
@@ -781,7 +849,7 @@ function bindEvents() {
       const canvas = document.getElementById("scorecard-canvas");
       if (!canvas) return;
       const a = document.createElement("a");
-      a.download = `dont-get-rekt-${state.mode === "daily" ? `day-${state.dayNum}` : "campaign"}.png`;
+      a.download = `dont-get-rekt-${state.mode === "daily" ? `day-${state.dayNum}` : state.mode}.png`;
       a.href = canvas.toDataURL("image/png");
       a.click();
       sfx.click();

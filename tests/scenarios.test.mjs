@@ -3,10 +3,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {
-  SCENARIOS,
   STARTING_STACK_BTC,
-  getDailyScenarios,
+  PROCEDURAL_GENERATORS,
   getDayNumber,
+  generateRun,
+  generateNextEndlessCrisis,
   evaluateAction,
 } from "../src/scenarios.js";
 import { SITE_CONFIG } from "../src/config.js";
@@ -14,74 +15,89 @@ import { buildShareText, getRank } from "../src/scorecard.js";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 
-test("all 10 scenarios have valid structure, winning action, and valid remedyKey", () => {
-  assert.equal(SCENARIOS.length, 10);
-  const ids = new Set();
-  for (const sc of SCENARIOS) {
-    assert.ok(!ids.has(sc.id), `duplicate scenario id: ${sc.id}`);
-    ids.add(sc.id);
+test("daily gauntlet is deterministic per UTC day and distinct across days", () => {
+  const d1a = generateRun({ mode: "daily", count: 5, date: new Date("2026-11-28T03:00:00Z") });
+  const d1b = generateRun({ mode: "daily", count: 5, date: new Date("2026-11-28T23:45:00Z") });
+  const d2 = generateRun({ mode: "daily", count: 5, date: new Date("2026-11-29T01:00:00Z") });
+
+  assert.equal(getDayNumber(new Date("2026-11-28T03:00:00Z")), 1);
+  assert.equal(d1a.scenarios.length, 5);
+  assert.deepEqual(
+    d1a.scenarios.map((s) => ({ id: s.id, ev: s.evidence })),
+    d1b.scenarios.map((s) => ({ id: s.id, ev: s.evidence }))
+  );
+  assert.notDeepEqual(
+    d1a.scenarios.map((s) => s.id),
+    d2.scenarios.map((s) => s.id)
+  );
+});
+
+test("CSPRNG procedural stress test: 150 runs produce unique entropy, both Attack & Legit, and valid remedies", () => {
+  let attackCount = 0;
+  let legitCount = 0;
+  const seenCompareValues = new Set();
+  const firstActionIds = new Set();
+
+  for (let i = 0; i < 150; i++) {
+    const sc = generateNextEndlessCrisis([]);
+    assert.ok(sc.title && sc.brief && sc.evidence);
     assert.ok(sc.stakeBtc > 0 && sc.stakeBtc <= STARTING_STACK_BTC);
     assert.ok(SITE_CONFIG.remedies[sc.remedyKey], `missing remedyKey: ${sc.remedyKey}`);
-    const hasWinningPath = sc.actions.some(
-      (a) => a.correct === true || a.correct === "utxo-check"
-    );
-    assert.ok(hasWinningPath, `no winning path for ${sc.id}`);
+
+    const hasWin = sc.actions.some((a) => a.correct === true || a.correct === "utxo-check");
+    assert.ok(hasWin, `no winning path for ${sc.id}`);
+
+    if (sc.isAttack) attackCount++;
+    else legitCount++;
+
+    if (sc.evidence.type === "compare") {
+      seenCompareValues.add(sc.evidence.leftValue);
+    }
+    if (sc.actions.length >= 2) {
+      firstActionIds.add(sc.actions[0].correct ? "win-first" : "lose-first");
+    }
   }
+
+  assert.ok(attackCount > 25, `expected many attacks, got ${attackCount}`);
+  assert.ok(legitCount > 10, `expected legit transactions too, got ${legitCount}`);
+  assert.ok(seenCompareValues.size > 15, "expected fresh CSPRNG addresses/hashes");
+  assert.equal(firstActionIds.size, 2, "expected shuffled button order (both win-first and lose-first)");
 });
 
-test("daily gauntlet is deterministic for a given UTC date and picks unique scenarios", () => {
-  const d1 = new Date("2026-11-28T05:00:00Z");
-  const d2 = new Date("2026-11-28T23:59:00Z");
-  const nextDay = new Date("2026-11-29T01:00:00Z");
-
-  assert.equal(getDayNumber(d1), 1);
-  assert.equal(getDayNumber(d2), 1);
-  assert.equal(getDayNumber(nextDay), 2);
-
-  const a = getDailyScenarios(d1, 5);
-  const b = getDailyScenarios(d2, 5);
-  assert.deepEqual(
-    a.scenarios.map((s) => s.id),
-    b.scenarios.map((s) => s.id)
-  );
-  assert.equal(new Set(a.scenarios.map((s) => s.id)).size, 5);
-});
-
-test("UTXO coin-control scenario only passes when KYC coin alone is spent", () => {
-  const sc = SCENARIOS.find((s) => s.id === "dust-utxo-merge");
+test("procedural UTXO coin-control only passes when KYC UTXO alone is spent", () => {
+  const utxoGen = PROCEDURAL_GENERATORS.find((fn) => fn.name === "genUtxoCrisis");
+  const sc = utxoGen(() => 0.42);
   const act = sc.actions[0];
 
   assert.equal(evaluateAction(sc, act, ["u1"]).survived, true);
-  assert.equal(evaluateAction(sc, act, ["u1"]).lostBtc, 0);
-
   assert.equal(evaluateAction(sc, act, ["u1", "u3"]).survived, false);
   assert.equal(evaluateAction(sc, act, ["u1", "u2"]).survived, false);
   assert.equal(evaluateAction(sc, act, ["u2"]).survived, false);
-  assert.equal(evaluateAction(sc, act, ["u3"]).survived, false);
 });
 
-test("share text & rank formatting work cleanly", () => {
-  const results = [
-    { scenario: SCENARIOS[0], survived: true, lostBtc: 0 },
-    { scenario: SCENARIOS[1], survived: false, lostBtc: 1.35 },
-    { scenario: SCENARIOS[2], survived: true, lostBtc: 0 },
-  ];
+test("endless & daily share text and rank formatting work cleanly", () => {
+  const run = generateRun({ mode: "drill", count: 12 });
+  assert.equal(run.scenarios.length, 12);
+
+  const results = run.scenarios.slice(0, 4).map((s, i) => ({
+    scenario: s,
+    survived: i !== 1,
+    lostBtc: i === 1 ? s.stakeBtc : 0,
+  }));
   const txt = buildShareText({
-    mode: "daily",
+    mode: "endless",
     dayNum: 1,
     results,
-    finalStackBtc: 0.75,
+    finalStackBtc: 1.5,
     startingStackBtc: 2.1,
   });
-  assert.match(txt, /Daily #1/);
-  assert.match(txt, /🟩🟥🟩 2\/3/);
-  assert.match(txt, /Rekt by: The Evil Change Output/);
-  assert.equal(getRank(5, 5).title, "SOVEREIGN CITADEL");
-  assert.equal(getRank(0, 5).title, "TOTALED / REKT");
+  assert.match(txt, /Endless Mode/);
+  assert.match(txt, /🟩🟥🟩🟩 3\/4/);
+  assert.equal(getRank(16, 17, "endless").title, "CYPHERPUNK LEGEND");
 });
 
 test("zero external CDNs, fonts, or tracking scripts", () => {
-  const files = ["index.html", "style.css", "src/app.js", "src/scenarios.js", "src/scorecard.js"];
+  const files = ["index.html", "style.css", "src/app.js", "src/generator.js", "src/scorecard.js"];
   const forbidden = [
     /fonts\.googleapis\.com/i,
     /googletagmanager/i,

@@ -990,3 +990,22 @@ mark.diff-bad {
   color: var(--muted);
   font-size: 0.9rem;
 }
+
+.btn-endless {
+  background: #1a2433;
+  color: #eef2f6;
+  border-color: var(--orange);
+}
+
+.btn-choice {
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid #354155;
+  flex: 1 1 250px;
+  padding: 15px 18px;
+}
+
+.btn-choice:hover {
+  border-color: var(--orange);
+  background: #202836;
+}

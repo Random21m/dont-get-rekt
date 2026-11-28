@@ -1,12 +1,15 @@
-const CACHE = "dont-get-rekt-v2";
+const CACHE = "dont-get-rekt-v3";
 const ASSETS = [
   "./",
   "./index.html",
   "./style.css",
   "./icon.svg",
+  "./icon-192.png",
+  "./icon-512.png",
   "./manifest.webmanifest",
   "./src/config.js",
   "./src/audio.js",
+  "./src/generator.js",
   "./src/scenarios.js",
   "./src/scorecard.js",
   "./src/app.js",
