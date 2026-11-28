@@ -1,4 +1,4 @@
-const CACHE = "dont-get-rekt-v12";
+const CACHE = "dont-get-rekt-v13";
 const ASSETS = [
   "./",
   "./index.html",
@@ -17,7 +17,11 @@ const ASSETS = [
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)));
+  event.waitUntil(
+    caches.open(CACHE).then((c) =>
+      c.addAll(ASSETS.map((url) => new Request(url, { cache: "no-cache" })))
+    )
+  );
   self.skipWaiting();
 });
 
@@ -30,18 +34,19 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
-// Network-first with offline cache fallback so new releases load immediately online
+// Network-first with ETag revalidation (bypassing GitHub Pages 10-min max-age) + offline cache fallback
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  const sameOrigin = new URL(event.request.url).origin === self.location.origin;
   event.respondWith(
-    fetch(event.request)
+    fetch(sameOrigin ? event.request.url : event.request, sameOrigin ? { cache: "no-cache" } : undefined)
       .then((res) => {
-        if (res && res.ok && new URL(event.request.url).origin === self.location.origin) {
+        if (res && res.ok && sameOrigin) {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(event.request, copy)).catch(() => {});
         }
         return res;
       })
-      .catch(() => caches.match(event.request))
+      .catch(() => caches.match(event.request, { ignoreSearch: true }))
   );
 });

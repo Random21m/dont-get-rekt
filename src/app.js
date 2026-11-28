@@ -1003,7 +1003,7 @@ function initChrome() {
   });
 
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("./sw.js").catch(() => { });
+    navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(() => { });
   }
 }
 
