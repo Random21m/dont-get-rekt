@@ -6,6 +6,12 @@
 
 [![DON'T GET REKT — Offline Bitcoin Self-Custody Survival Game](og-image.png)](https://random21m.github.io/dont-get-rekt/)
 
+## Quick Tour
+
+<p align="center">
+  <a href="https://random21m.github.io/dont-get-rekt/"><img src="docs/dont-get-rekt-tour.gif" alt="Animated walkthrough of DON'T GET REKT" width="100%"></a>
+</p>
+
 An offline-first, zero-tracking Bitcoin self-custody survival game built to be impossible to memorize or pattern-match. Every round rolls fresh CSPRNG data and forces you to inspect real-world Bitcoin traps under a live countdown clock.
 
 ## Features
