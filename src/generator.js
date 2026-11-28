@@ -989,7 +989,7 @@ export function getDayNumber(date = new Date()) {
  * Generates a 100% procedural, zero-spoiler run.
  * Daily = UTC-seeded (same worldwide each day); Drill = pure CSPRNG.
  */
-export function generateRun({ mode = "daily", count = 5, date = new Date() } = {}) {
+export function generateRun({ mode = "daily", count = 10, date = new Date() } = {}) {
   const dayNum = getDayNumber(date);
   const rng =
     mode === "daily"

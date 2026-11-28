@@ -1,5 +1,5 @@
-import { SITE_CONFIG } from "./config.js?v=16";
-import { sfx } from "./audio.js?v=16";
+import { SITE_CONFIG } from "./config.js?v=17";
+import { sfx } from "./audio.js?v=17";
 import {
   STARTING_STACK_BTC,
   FIELD_GUIDE_TOPICS,
@@ -8,7 +8,7 @@ import {
   generateNextEndlessCrisis,
   evaluateAction,
 } from "./scenarios.js";
-import { buildShareText, getRank, renderScorecardCanvas } from "./scorecard.js";
+import { buildShareText, getRank, renderScorecardCanvas } from "./scorecard.js?v=17";
 
 const STORAGE_KEY = "dont_get_rekt_stats_v2";
 
@@ -175,11 +175,11 @@ function startRun(mode) {
   resetScenarioInteraction();
 
   if (mode === "daily") {
-    const run = generateRun({ mode: "daily", count: 5 });
+    const run = generateRun({ mode: "daily", count: 10 });
     state.dayNum = run.dayNum;
     state.queue = run.scenarios;
   } else if (mode === "drill") {
-    const run = generateRun({ mode: "drill", count: 12 });
+    const run = generateRun({ mode: "drill", count: 14 });
     state.dayNum = run.dayNum;
     state.queue = run.scenarios;
   } else {
@@ -347,13 +347,13 @@ function renderHome() {
 
       <div class="cta-row">
         <button class="btn btn-primary" data-start="daily" type="button">
-          ▶ Daily Gauntlet #${dailyNum} <span class="btn-sub" id="daily-clock-sub">${state.panicMode ? "5 Crises · 15s Clock" : "5 Crises · Untimed"}</span>
+          ▶ Daily Gauntlet #${dailyNum} <span class="btn-sub" id="daily-clock-sub">${state.panicMode ? "10 Crises · 15s Clock" : "10 Crises · Untimed"}</span>
         </button>
         <button class="btn btn-endless" data-start="endless" type="button">
           ♾️ Sudden Death Endless <span class="btn-sub">1 Mistake = Wiped</span>
         </button>
         <button class="btn btn-secondary" data-start="drill" type="button">
-          12-Crisis Drill <span class="btn-sub">Brutal Random</span>
+          14-Crisis Full Drill <span class="btn-sub">All 14 Vectors</span>
         </button>
       </div>
 
@@ -588,7 +588,7 @@ function renderPlay() {
       ? `DAILY #${state.dayNum}`
       : isEndless
         ? `ENDLESS · ROUND ${state.index + 1}`
-        : "12-CRISIS DRILL"
+        : "14-CRISIS FULL DRILL"
     }</span>
         <strong>${isEndless ? `${survivedSoFar} survived` : `${state.index + 1} / ${state.queue.length}`}</strong>
         <span class="pip-row" aria-hidden="true">${renderHudPips()}</span>
@@ -707,7 +707,7 @@ function renderSummary() {
       ? `DAILY GAUNTLET #${state.dayNum} COMPLETE`
       : state.mode === "endless"
         ? "ENDLESS SURVIVAL COMPLETE"
-        : "12-CRISIS DRILL COMPLETE"
+        : "14-CRISIS DRILL COMPLETE"
     }</div>
       <h2 class="rank-title" style="color:${rank.color}">${esc(rank.title)}</h2>
       <div class="summary-metrics">
@@ -925,7 +925,7 @@ function bindEvents() {
       sfx.click();
       state.panicMode = togglePanic.checked;
       const sub = document.getElementById("daily-clock-sub");
-      if (sub) sub.textContent = state.panicMode ? "5 Crises · 15s Clock" : "5 Crises · Untimed";
+      if (sub) sub.textContent = state.panicMode ? "10 Crises · 15s Clock" : "10 Crises · Untimed";
     });
   }
 

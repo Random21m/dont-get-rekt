@@ -16,12 +16,16 @@ import { buildShareText, getRank } from "../src/scorecard.js";
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 
 test("daily gauntlet is deterministic per UTC day and distinct across days", () => {
-  const d1a = generateRun({ mode: "daily", count: 5, date: new Date("2026-11-28T03:00:00Z") });
-  const d1b = generateRun({ mode: "daily", count: 5, date: new Date("2026-11-28T23:45:00Z") });
-  const d2 = generateRun({ mode: "daily", count: 5, date: new Date("2026-11-29T01:00:00Z") });
+  const d1a = generateRun({ mode: "daily", count: 10, date: new Date("2026-11-28T03:00:00Z") });
+  const d1b = generateRun({ mode: "daily", count: 10, date: new Date("2026-11-28T23:45:00Z") });
+  const d2 = generateRun({ mode: "daily", count: 10, date: new Date("2026-11-29T01:00:00Z") });
+  const drill = generateRun({ mode: "drill", count: 14 });
 
   assert.equal(getDayNumber(new Date("2026-11-28T03:00:00Z")), 1);
-  assert.equal(d1a.scenarios.length, 5);
+  assert.equal(d1a.scenarios.length, 10);
+  assert.equal(new Set(d1a.scenarios.map((s) => s.family)).size, 10);
+  assert.equal(drill.scenarios.length, 14);
+  assert.equal(new Set(drill.scenarios.map((s) => s.family)).size, 14);
   assert.deepEqual(
     d1a.scenarios.map((s) => ({ id: s.id, ev: s.evidence })),
     d1b.scenarios.map((s) => ({ id: s.id, ev: s.evidence }))

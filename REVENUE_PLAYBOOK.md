@@ -26,7 +26,7 @@ Open `src/config.js` and replace the URLs inside `SITE_CONFIG.remedies` with you
    * **X (`@Random21m`)** — attach the PNG + your `🟩🟩🟥🟩🟩` grid:
      > Built a 3-minute offline Bitcoin survival game. You start with 2.10 BTC and face clipboard malware, evil change outputs, fake support DMs, dust attacks, and a house fire.
      >
-     > Daily #1: 🟩🟩🟩🟩🟩 5/5
+     > Daily #1: 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 10/10
      > Zero tracking. Zero accounts. Bet you can't beat it → https://random21m.github.io/dont-get-rekt/
    * **Nostr** — same post with `#bitcoin #selfcustody #grownostr` (plus your Lightning address `npub1t5nvfnlmegsqkqegcpnyek4qf4fc2f2gx2t4lm88h2kq22plpmxqdhgpa9@npub.cash` for zaps).
    * **Stacker News** — submit under `~bitcoin` or `~tech` (Bitcoiners love hands-on security tools and zap generously).

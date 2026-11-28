@@ -32,7 +32,7 @@ export function buildShareText({ mode, dayNum, results, finalStackBtc, startingS
       ? `DON'T GET REKT · Daily #${dayNum}`
       : mode === "endless"
         ? `DON'T GET REKT · Endless Mode`
-        : `DON'T GET REKT · 12-Crisis Drill`;
+        : `DON'T GET REKT · 14-Crisis Full Drill`;
 
   const worstFail = results.find((r) => !r.survived);
   const failLine = worstFail
@@ -92,7 +92,7 @@ export function renderScorecardCanvas(canvas, { mode, dayNum, results, finalStac
       ? `DAILY GAUNTLET #${dayNum}`
       : mode === "endless"
         ? `ENDLESS SURVIVAL MODE (${total} ROUNDS)`
-        : "12-CRISIS ENTROPY DRILL";
+        : "14-CRISIS FULL DRILL";
   ctx.fillText(modeLabel, 64, 130, w - 128);
 
   ctx.fillStyle = rank.color;

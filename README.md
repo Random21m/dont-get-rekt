@@ -17,7 +17,7 @@ An offline-first, zero-tracking Bitcoin self-custody survival game built to be i
 ## Features
 * **14 CSPRNG Procedural Families (`crypto.getRandomValues`):** Fresh `bc1q`/`bc1p` addresses, 64-char SHA-256 digests, hardware signer screens, fee math, BOLT11 Lightning invoices, address poisoning, dynamic 1-or-2 UTXO coin control, spear-phishing emails, Cashu mints, Nostr NIP-07/`nsec` prompts, PSBT `SIGHASH` audits, BIP-39 fingerprints, multisig quorums, and 0-conf RBF trades.
 * **Zero Spoilers & ~50/50 Attack vs. Legit:** Neutral shuffled buttons and realistic raw data—no red/green giveaways, and blindly clicking "Reject" fails too.
-* **Daily 5-Crisis Gauntlet** (Wordle-style date-seeded run — same 5 unpredictable crises worldwide each day)
+* **Daily 10-Crisis Gauntlet** (Wordle-style date-seeded run — same 10 distinct crises worldwide each day) + **14-Crisis Full Drill** (all 14 attack vectors)
 * **♾️ Sudden-Death Endless Mode + 15s → 8s Live Clock:** One mistake wipes your stack, and the clock tightens as your streak climbs *(untimed Practice toggle included)*.
 * **🌪 Chaos Noise Mode:** Optional Web Audio distraction synthesizer (heartbeats, fake DM pings, radio static, urgent final-5s ticks — zero audio files).
 * **1-Tap Shareable Scorecard:** Copyable `🟩🟥` grid for X/Nostr + downloadable `1200×630` PNG report card.
