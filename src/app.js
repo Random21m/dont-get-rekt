@@ -15,8 +15,8 @@ const STORAGE_KEY = "dont_get_rekt_stats_v2";
 const state = {
   screen: "home", // home | play | debrief | summary
   mode: "daily", // daily | endless | drill
-  panicMode: false,
-  timeLeft: 20,
+  panicMode: true, // Brutal 15s->8s clock ON by default!
+  timeLeft: 15,
   timerId: null,
   dayNum: getDayNumber(),
   queue: [],
@@ -40,8 +40,8 @@ function stopTimer() {
 function startTimerIfPanic() {
   stopTimer();
   if (!state.panicMode || state.screen !== "play") return;
-  // Slightly tighter clock as endless rounds climb (20s -> min 12s)
-  const base = state.mode === "endless" ? Math.max(12, 20 - Math.floor(state.index / 4)) : 20;
+  // Brutal clock: 15s base, tightening down to 8s in Endless!
+  const base = state.mode === "endless" ? Math.max(8, 15 - Math.floor(state.index / 2)) : 15;
   state.timeLeft = base;
   state.timerId = setInterval(() => {
     state.timeLeft -= 1;
@@ -60,15 +60,16 @@ function startTimerIfPanic() {
 function handleTimeout() {
   const scenario = state.queue[state.index];
   if (!scenario || state.screen !== "play") return;
-  state.stackBtc = Math.max(0, +(state.stackBtc - scenario.stakeBtc).toFixed(8));
+  const lost = state.mode === "endless" ? state.stackBtc : scenario.stakeBtc;
+  state.stackBtc = Math.max(0, +(state.stackBtc - lost).toFixed(8));
   state.lastOutcome = {
     survived: false,
-    title: "REKT — FROZE UNDER PRESSURE",
-    text: `You ran out of time in Panic Mode on "${scenario.title}" and lost ${scenario.stakeBtc.toFixed(2)} BTC.`,
-    lostBtc: scenario.stakeBtc,
+    title: "REKT — CLOCK EXPIRED",
+    text: `You froze under pressure on "${scenario.title}" and lost ${lost.toFixed(2)} BTC.`,
+    lostBtc: lost,
     scenario,
   };
-  state.results.push({ scenario, survived: false, lostBtc: scenario.stakeBtc });
+  state.results.push({ scenario, survived: false, lostBtc: lost });
   sfx.rekt();
   state.screen = "debrief";
   render();
@@ -179,9 +180,11 @@ function handleAction(actionId) {
 
   stopTimer();
   const outcome = evaluateAction(scenario, action, [...state.selectedUtxos]);
-  state.stackBtc = Math.max(0, +(state.stackBtc - outcome.lostBtc).toFixed(8));
-  state.lastOutcome = { ...outcome, scenario };
-  state.results.push({ scenario, survived: outcome.survived, lostBtc: outcome.lostBtc });
+  // Endless Mode = Sudden Death: ONE wrong call drains the entire stack!
+  const actualLoss = !outcome.survived && state.mode === "endless" ? state.stackBtc : outcome.lostBtc;
+  state.stackBtc = Math.max(0, +(state.stackBtc - actualLoss).toFixed(8));
+  state.lastOutcome = { ...outcome, lostBtc: actualLoss, scenario };
+  state.results.push({ scenario, survived: outcome.survived, lostBtc: actualLoss });
 
   if (outcome.survived) sfx.survive();
   else sfx.rekt();
@@ -255,19 +258,19 @@ function renderHome() {
 
       <div class="cta-row">
         <button class="btn btn-primary" data-start="daily" type="button">
-          ▶ Daily Gauntlet #${dailyNum} <span class="btn-sub">5 Crises</span>
+          ▶ Daily Gauntlet #${dailyNum} <span class="btn-sub">5 Crises · 15s Clock</span>
         </button>
         <button class="btn btn-endless" data-start="endless" type="button">
-          ♾️ Endless Mode <span class="btn-sub">Survive Until Rekt</span>
+          ♾️ Sudden Death Endless <span class="btn-sub">1 Mistake = Wiped</span>
         </button>
         <button class="btn btn-secondary" data-start="drill" type="button">
-          12-Crisis Drill <span class="btn-sub">Full Random</span>
+          12-Crisis Drill <span class="btn-sub">Brutal Random</span>
         </button>
       </div>
 
       <label class="panic-toggle">
         <input type="checkbox" id="toggle-panic" ${state.panicMode ? "checked" : ""} />
-        <span>⚡ <strong>Panic Mode</strong> (20s countdown — speeds up in Endless!)</span>
+        <span>⏱ <strong>Live Clock</strong> (15s → 8s in Endless · uncheck for untimed Practice)</span>
       </label>
 
       ${

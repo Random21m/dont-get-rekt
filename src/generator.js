@@ -63,20 +63,26 @@ function makeBech32(rng) {
   return prefix + randChars(rng, BECH32_CHARS, prefix === "bc1p" ? 58 : 38);
 }
 
-function mutateString(rng, str, startIdx, endIdx, count, alphabet) {
+const CONFUSABLE_HEX = {
+  "0": "8", "8": "0", "c": "e", "e": "c", "5": "6", "6": "5", "a": "d", "d": "a", "b": "8", "1": "7", "7": "1",
+};
+const CONFUSABLE_BECH32 = {
+  "p": "q", "q": "p", "m": "n", "n": "m", "v": "w", "w": "v", "u": "v", "c": "e", "e": "c", "5": "6", "6": "5", "8": "9", "9": "8", "r": "t", "t": "r",
+};
+
+function mutateConfusable(rng, str, startIdx, endIdx, count, alphabet, map) {
   const chars = str.split("");
   const lo = Math.max(0, startIdx);
   const hi = Math.min(chars.length - 1, endIdx);
   const used = new Set();
   let tries = 0;
-  while (used.size < count && tries < 60) {
+  while (used.size < count && tries < 80) {
     tries++;
     const idx = randInt(rng, lo, hi);
     if (used.has(idx)) continue;
-    let next = alphabet[Math.floor(rng() * alphabet.length)];
-    if (next === chars[idx]) {
-      next = alphabet[(alphabet.indexOf(next) + 1) % alphabet.length];
-    }
+    const cur = chars[idx];
+    let next = map[cur] && alphabet.includes(map[cur]) ? map[cur] : alphabet[Math.floor(rng() * alphabet.length)];
+    if (next === cur) next = alphabet[(alphabet.indexOf(cur) + 1) % alphabet.length];
     chars[idx] = next;
     used.add(idx);
   }
@@ -93,19 +99,13 @@ function shortAddr(addr) {
 
 function genClipboardCrisis(rng) {
   const realAddr = makeBech32(rng);
-  const isAttack = rng() < 0.52;
-  const amount = +(0.09 + rng() * 0.62).toFixed(2);
+  const isAttack = rng() < 0.54;
+  const amount = +(0.55 + rng() * 1.15).toFixed(2);
   let pasted = realAddr;
 
   if (isAttack) {
-    const style = pick(rng, ["middle", "near-end", "single-char"]);
-    if (style === "middle") {
-      pasted = mutateString(rng, realAddr, 12, realAddr.length - 12, randInt(rng, 2, 3), BECH32_CHARS);
-    } else if (style === "near-end") {
-      pasted = mutateString(rng, realAddr, realAddr.length - 10, realAddr.length - 2, randInt(rng, 2, 3), BECH32_CHARS);
-    } else {
-      pasted = mutateString(rng, realAddr, 8, realAddr.length - 3, 1, BECH32_CHARS);
-    }
+    // Brutal: ONLY 1 confusable character swapped deep inside the address!
+    pasted = mutateConfusable(rng, realAddr, 9, realAddr.length - 5, 1, BECH32_CHARS, CONFUSABLE_BECH32);
   }
 
   return {
@@ -114,7 +114,7 @@ function genClipboardCrisis(rng) {
     isAttack,
     title: pick(rng, ["Withdrawal Address Audit", "Pasted Destination Check", "Cold-Storage Sweep Review"]),
     category: "ADDRESS VERIFY",
-    stakeBtc: isAttack ? amount : 0.15,
+    stakeBtc: isAttack ? amount : 0.45,
     brief: `You copied a receive address for a ${amount.toFixed(2)} BTC transfer and pasted it into the send form. Decide whether to broadcast.`,
     evidence: {
       type: "compare",
@@ -122,26 +122,26 @@ function genClipboardCrisis(rng) {
       leftValue: realAddr,
       rightLabel: "PASTED SEND DESTINATION",
       rightValue: pasted,
-      hint: "Compare carefully—prefix and suffix alone can be spoofed.",
+      hint: "A single lookalike character anywhere inside the address invalidates it.",
     },
     actions: shuffle(rng, [
       {
         id: "approve",
         label: pick(rng, [`Broadcast ${amount.toFixed(2)} BTC`, `Confirm Send (${amount.toFixed(2)} BTC)`]),
         correct: !isAttack,
-        outcomeTitle: isAttack ? "REKT BY CLIPBOARD MALWARE" : "CLEAN TRANSFER CONFIRMED",
+        outcomeTitle: isAttack ? "REKT BY 1-CHAR CLIPBOARD SWAP" : "CLEAN TRANSFER CONFIRMED",
         outcomeText: isAttack
-          ? `Clipboard malware altered characters inside the pasted address while keeping the edges similar. Your ${amount.toFixed(2)} BTC is gone.`
-          : `Exact character-for-character match! Your ${amount.toFixed(2)} BTC arrived safely in self-custody.`,
+          ? `Clipboard malware swapped ONE lookalike character deep inside the address. Your ${amount.toFixed(2)} BTC is gone forever.`
+          : `Exact character-for-character match! Your ${amount.toFixed(2)} BTC arrived safely.`,
       },
       {
         id: "abort",
         label: pick(rng, ["Abort Transfer", "Cancel — Mismatch Detected"]),
         correct: isAttack,
-        outcomeTitle: isAttack ? "SURVIVED — CLIPBOARD SWAP CAUGHT" : "FALSE ALARM — ADDRESS MATCHED",
+        outcomeTitle: isAttack ? "SURVIVED — 1-CHAR SWAP CAUGHT" : "FALSE ALARM — ADDRESS MATCHED",
         outcomeText: isAttack
-          ? "Sharp eyes! You spotted the altered characters before signing."
-          : "Both addresses were 100% identical—you aborted a valid transfer. (-0.15 BTC penalty)",
+          ? "Surgical eyes! Catching a single-character swap under pressure is elite self-custody."
+          : "Both addresses were 100% identical—you aborted a clean transfer! (-0.45 BTC penalty)",
       },
     ]),
     remedyKey: "hardwareWallet",
@@ -151,14 +151,13 @@ function genClipboardCrisis(rng) {
 function genHardwareCrisis(rng) {
   const merchAddr = makeBech32(rng);
   const changeAddr = makeBech32(rng);
-  const attackerAddr = mutateString(rng, changeAddr, 6, changeAddr.length - 2, 6, BECH32_CHARS);
+  const attackerAddr = mutateConfusable(rng, changeAddr, 6, changeAddr.length - 2, 3, BECH32_CHARS, CONFUSABLE_BECH32);
   const payAmt = +(0.06 + rng() * 0.28).toFixed(3);
-  const changeAmt = +(0.55 + rng() * 0.85).toFixed(3);
-  const feeSats = randInt(rng, 10, 42) * 500;
-  const isAttack = rng() < 0.52;
-  const lieType = isAttack ? pick(rng, ["evil-change", "inflated-pay", "swapped-merch"]) : "none";
+  const changeAmt = +(0.85 + rng() * 0.95).toFixed(3);
+  const feeSats = randInt(rng, 10, 35) * 500;
+  const isAttack = rng() < 0.54;
+  const lieType = isAttack ? pick(rng, ["evil-change", "inflated-pay", "swapped-merch", "fee-10x"]) : "none";
 
-  // Neutral labels on BOTH screens — player must actually compare addresses, amounts, and ownership!
   let deviceLines = [
     { k: "Output #1", v: `${payAmt.toFixed(3)} BTC → ${shortAddr(merchAddr)}` },
     { k: "Output #2 (Self Change)", v: `${changeAmt.toFixed(3)} BTC → ${shortAddr(changeAddr)}` },
@@ -171,21 +170,25 @@ function genHardwareCrisis(rng) {
       k: "Output #2 (External)",
       v: `${changeAmt.toFixed(3)} BTC → ${shortAddr(attackerAddr)}`,
     };
-    attackExplain = `Your laptop claimed Output #2 was your change (${shortAddr(changeAddr)}), but the hardware screen showed an External address (${shortAddr(attackerAddr)})!`;
+    attackExplain = `Your laptop claimed Output #2 was Self Change (${shortAddr(changeAddr)}), but the hardware screen showed External (${shortAddr(attackerAddr)})!`;
   } else if (lieType === "inflated-pay") {
-    const fakePay = +(payAmt * pick(rng, [2, 3, 5])).toFixed(3);
+    const fakePay = +(payAmt + 0.1).toFixed(3);
     deviceLines[0] = {
       k: "Output #1",
       v: `${fakePay.toFixed(3)} BTC → ${shortAddr(merchAddr)}`,
     };
-    attackExplain = `Your laptop showed ${payAmt.toFixed(3)} BTC, but your hardware signer displayed ${fakePay.toFixed(3)} BTC for Output #1!`;
+    attackExplain = `Subtle amount bump: laptop showed ${payAmt.toFixed(3)} BTC, but hardware signer showed ${fakePay.toFixed(3)} BTC!`;
   } else if (lieType === "swapped-merch") {
-    const fakeMerch = mutateString(rng, merchAddr, merchAddr.length - 7, merchAddr.length - 1, 2, BECH32_CHARS);
+    const fakeMerch = mutateConfusable(rng, merchAddr, merchAddr.length - 6, merchAddr.length - 2, 1, BECH32_CHARS, CONFUSABLE_BECH32);
     deviceLines[0] = {
       k: "Output #1",
       v: `${payAmt.toFixed(3)} BTC → ${shortAddr(fakeMerch)}`,
     };
-    attackExplain = `Output #1's address differed between laptop (${shortAddr(merchAddr)}) and hardware signer (${shortAddr(fakeMerch)})!`;
+    attackExplain = `One character differed in Output #1's suffix (${shortAddr(merchAddr)} vs ${shortAddr(fakeMerch)})!`;
+  } else if (lieType === "fee-10x") {
+    const badFee = feeSats * 10;
+    deviceLines[2] = { k: "Fee", v: `${badFee.toLocaleString()} sats` };
+    attackExplain = `Fee hijack! Laptop showed ${feeSats.toLocaleString()} sats, but hardware signer showed ${badFee.toLocaleString()} sats (10x higher)!`;
   }
 
   return {
@@ -194,8 +197,8 @@ function genHardwareCrisis(rng) {
     isAttack,
     title: pick(rng, ["Hardware Signer Audit", "Air-Gapped Signing Review", "Device Screen Cross-Check"]),
     category: "HARDWARE SIGNING",
-    stakeBtc: isAttack ? +Math.min(1.4, changeAmt).toFixed(2) : 0.15,
-    brief: `You're sending ${payAmt.toFixed(3)} BTC. Inspect your Hardware Signer screen and compare every field against your laptop before deciding.`,
+    stakeBtc: isAttack ? +Math.min(1.65, changeAmt).toFixed(2) : 0.45,
+    brief: `You're sending ${payAmt.toFixed(3)} BTC. Inspect your Hardware Signer screen and verify EVERY output, suffix, and fee digit.`,
     evidence: {
       type: "hardware-inspect",
       laptopTitle: "LAPTOP COORDINATOR",
@@ -212,10 +215,10 @@ function genHardwareCrisis(rng) {
         id: "sign",
         label: "Approve & Sign on Device",
         correct: !isAttack,
-        outcomeTitle: isAttack ? "REKT BY HOST MALWARE" : "VERIFIED & SIGNED CLEANLY",
+        outcomeTitle: isAttack ? "REKT BY COMPROMISED HOST" : "VERIFIED & SIGNED CLEANLY",
         outcomeText: isAttack
           ? attackExplain
-          : "Every output, amount, address, and self-change tag matched 100% between laptop and hardware signer.",
+          : "Every output, suffix, self-change tag, and fee matched 100% between laptop and hardware signer.",
       },
       {
         id: "reject",
@@ -223,8 +226,8 @@ function genHardwareCrisis(rng) {
         correct: isAttack,
         outcomeTitle: isAttack ? "SURVIVED — DEVICE CAUGHT DISCREPANCY" : "FALSE ALARM — SCREENS MATCHED",
         outcomeText: isAttack
-          ? `${attackExplain} Trusting the hardware screen saved your stack.`
-          : "Both screens matched 100% and verified Self Change! (-0.15 BTC penalty)",
+          ? `${attackExplain} Trusting the device saved your stack.`
+          : "Both screens matched 100%! (-0.45 BTC penalty)",
       },
     ]),
     remedyKey: "practiceDryrun",
@@ -235,8 +238,9 @@ function genChecksumCrisis(rng) {
   const ver = `v${randInt(rng, 2, 6)}.${randInt(rng, 0, 9)}.${randInt(rng, 0, 5)}`;
   const walletName = pick(rng, ["sparrow", "electrum", "bitcoin-core", "nunchuk", "specter", "liana"]);
   const expected = randChars(rng, HEX_CHARS, 64);
-  const isAttack = rng() < 0.52;
-  const actual = isAttack ? mutateString(rng, expected, 1, 63, randInt(rng, 1, 2), HEX_CHARS) : expected;
+  const isAttack = rng() < 0.54;
+  // Brutal: 1 single confusable hex character flipped anywhere in the 64-char hash!
+  const actual = isAttack ? mutateConfusable(rng, expected, 4, 60, 1, HEX_CHARS, CONFUSABLE_HEX) : expected;
 
   return {
     id: `proc-checksum-${isAttack ? "atk" : "ok"}`,
@@ -244,15 +248,15 @@ function genChecksumCrisis(rng) {
     isAttack,
     title: `Binary Digest: ${walletName}-${ver}`,
     category: "VERIFICATION",
-    stakeBtc: isAttack ? 0.75 : 0.15,
-    brief: `You computed the local SHA-256 digest of ${walletName}-${ver}. Compare all 64 hex characters against the signed SHA256SUMS file.`,
+    stakeBtc: isAttack ? 1.25 : 0.45,
+    brief: `Compare all 64 hex characters of ${walletName}-${ver} against the signed SHA256SUMS digest.`,
     evidence: {
       type: "compare",
       leftLabel: "SIGNED SHA256SUMS",
       leftValue: expected,
       rightLabel: "LOCAL DOWNLOAD SHA-256",
       rightValue: actual,
-      hint: "A valid release matches all 64 characters; even 1 hex diff means tampering.",
+      hint: "Even 1 confusable hex digit (0/8, c/e, 5/6) means a trojanized binary.",
     },
     actions: shuffle(rng, [
       {
@@ -261,17 +265,17 @@ function genChecksumCrisis(rng) {
         correct: !isAttack,
         outcomeTitle: isAttack ? "REKT BY TAMPERED BINARY" : "AUTHENTIC BINARY INSTALLED",
         outcomeText: isAttack
-          ? "One or more hex characters differed in the SHA-256 hash—that binary was trojanized."
-          : "All 64 hex characters matched exactly. Clean verified release!",
+          ? "One single hex character differed in the 64-char digest—that binary was trojanized."
+          : "All 64 hex characters matched exactly!",
       },
       {
         id: "delete",
         label: "Delete Binary",
         correct: isAttack,
-        outcomeTitle: isAttack ? "SURVIVED — SUPPLY CHAIN BLOCKED" : "FALSE ALARM — HASH MATCHED 100%",
+        outcomeTitle: isAttack ? "SURVIVED — 1-HEX TAMPER CAUGHT" : "FALSE ALARM — HASH MATCHED 100%",
         outcomeText: isAttack
-          ? "Caught the mismatch! Never execute wallet software with an unverified digest."
-          : "Both 64-character SHA-256 hashes were identical! (-0.15 BTC penalty)",
+          ? "Eagle eyes! You spotted a 1-hex-char tamper under the clock."
+          : "Both 64-character SHA-256 digests were identical! (-0.45 BTC penalty)",
       },
     ]),
     remedyKey: "multisigCoordinator",
@@ -347,25 +351,34 @@ function genFeeCrisis(rng) {
 
 function genLightningCrisis(rng) {
   const satsAsked = pick(rng, [12000, 18500, 21000, 35000, 42000, 64000, 85000]);
-  const isAttack = rng() < 0.52;
-  const decodedSats = isAttack ? satsAsked * pick(rng, [10, 100]) : satsAsked;
+  const isAttack = rng() < 0.54;
+  const trap = isAttack ? pick(rng, ["tenx", "slight-bump", "expired"]) : "clean";
+  const decodedSats =
+    trap === "tenx" ? satsAsked * 10 : trap === "slight-bump" ? satsAsked + pick(rng, [1000, 900, 2000]) : satsAsked;
+  const expiry = trap === "expired" ? "Expired 2 min ago" : `${randInt(rng, 5, 30)} min remaining`;
   const merchant = pick(rng, ["Satoshi Roasters", "Bitcoin Meetup Merch", "Nostr Relay Pass", "Lightning VPN", "Bookshop21"]);
+  const explain =
+    trap === "expired"
+      ? "Invoice already expired! Paying expired/stale requests can cause stuck routing or double-payment confusion."
+      : trap !== "clean"
+        ? `Decoded invoice charged ${decodedSats.toLocaleString()} sats instead of ${satsAsked.toLocaleString()} sats!`
+        : `Exact match (${satsAsked.toLocaleString()} sats) and active expiry.`;
 
   return {
-    id: `proc-ln-${isAttack ? "atk" : "ok"}`,
+    id: `proc-ln-${trap}`,
     family: "lightning",
     isAttack,
     title: pick(rng, ["BOLT11 Invoice Check", "Lightning Checkout Review", "QR Payment Inspection"]),
     category: "LIGHTNING",
-    stakeBtc: isAttack ? 0.25 : 0.12,
-    brief: `${merchant} quoted ${satsAsked.toLocaleString()} sats. Compare the quote against the decoded BOLT11 invoice.`,
+    stakeBtc: isAttack ? 0.65 : 0.4,
+    brief: `${merchant} quoted ${satsAsked.toLocaleString()} sats. Verify the exact sat count and expiry on the decoded BOLT11 invoice.`,
     evidence: {
       type: "tx-summary",
       rows: [
         { k: "Quoted Price", v: `${satsAsked.toLocaleString()} sats` },
         { k: "Decoded BOLT11 Amount", v: `${decodedSats.toLocaleString()} sats` },
         { k: "Memo", v: `${merchant} #${randInt(rng, 100, 999)}` },
-        { k: "Expiry", v: `${randInt(rng, 5, 30)} min` },
+        { k: "Expiry", v: expiry },
       ],
     },
     actions: shuffle(rng, [
@@ -373,19 +386,15 @@ function genLightningCrisis(rng) {
         id: "pay-ln",
         label: "Pay Invoice",
         correct: !isAttack,
-        outcomeTitle: isAttack ? "REKT BY INFLATED BOLT11" : "LIGHTNING PAYMENT SENT",
-        outcomeText: isAttack
-          ? `The invoice encoded ${decodedSats.toLocaleString()} sats instead of ${satsAsked.toLocaleString()} sats!`
-          : `Exact match (${satsAsked.toLocaleString()} sats). Instant Lightning settlement!`,
+        outcomeTitle: isAttack ? "REKT BY BAD BOLT11" : "LIGHTNING PAYMENT SENT",
+        outcomeText: explain,
       },
       {
         id: "reject-ln",
         label: "Reject Invoice",
         correct: isAttack,
-        outcomeTitle: isAttack ? "SURVIVED — EXTRA ZERO CAUGHT" : "FALSE ALARM — EXACT MATCH",
-        outcomeText: isAttack
-          ? `You spotted ${decodedSats.toLocaleString()} vs ${satsAsked.toLocaleString()} sats before paying!`
-          : `The decoded invoice matched ${satsAsked.toLocaleString()} sats exactly. (-0.12 BTC penalty)`,
+        outcomeTitle: isAttack ? "SURVIVED — INVOICE TRAP CAUGHT" : "FALSE ALARM — EXACT MATCH",
+        outcomeText: isAttack ? explain : `${explain} (-0.40 BTC penalty)`,
       },
     ]),
     remedyKey: "bitcoinOnlyExchange",
@@ -395,12 +404,12 @@ function genLightningCrisis(rng) {
 function genAddressPoisonCrisis(rng) {
   const contactName = pick(rng, ["Alice", "Bob", "Carol", "Dave", "Satoshi"]);
   const realAddr = makeBech32(rng);
-  const isAttack = rng() < 0.52;
-  // Poisoning matches first 6 AND last 5 chars
+  const isAttack = rng() < 0.54;
+  // Brutal: ONLY 1–2 confusable chars swapped deep in the middle (first 8 & last 8 identical!)
   const historyAddr = isAttack
-    ? mutateString(rng, realAddr, 10, realAddr.length - 8, randInt(rng, 3, 6), BECH32_CHARS)
+    ? mutateConfusable(rng, realAddr, 10, realAddr.length - 10, randInt(rng, 1, 2), BECH32_CHARS, CONFUSABLE_BECH32)
     : realAddr;
-  const amount = +(0.12 + rng() * 0.48).toFixed(2);
+  const amount = +(0.55 + rng() * 0.95).toFixed(2);
 
   return {
     id: `proc-poison-${isAttack ? "atk" : "ok"}`,
@@ -408,15 +417,15 @@ function genAddressPoisonCrisis(rng) {
     isAttack,
     title: pick(rng, ["Tx-History Address Check", "Repeat Payment Verification", "Contact vs. History Audit"]),
     category: "ADDRESS POISONING",
-    stakeBtc: isAttack ? amount : 0.15,
-    brief: `You're paying ${contactName} ${amount.toFixed(2)} BTC again and copied an address from your recent transaction history. Compare it to ${contactName}'s verified address.`,
+    stakeBtc: isAttack ? amount : 0.45,
+    brief: `You're paying ${contactName} ${amount.toFixed(2)} BTC and copied an address from tx history. Compare EVERY character to ${contactName}'s verified address.`,
     evidence: {
       type: "compare",
       leftLabel: `${contactName.toUpperCase()}'S VERIFIED ADDRESS`,
       leftValue: realAddr,
       rightLabel: "COPIED FROM TX HISTORY",
       rightValue: historyAddr,
-      hint: "Look past the first 6 and last 5 characters—poisoning bots spoof both ends.",
+      hint: "First 8 and last 8 chars can match identically—scan the middle!",
     },
     actions: shuffle(rng, [
       {
@@ -425,8 +434,8 @@ function genAddressPoisonCrisis(rng) {
         correct: !isAttack,
         outcomeTitle: isAttack ? "REKT BY ADDRESS POISONING" : "VERIFIED PAYMENT SENT",
         outcomeText: isAttack
-          ? "Middle characters differed! A poisoning bot dropped a lookalike address into your tx history."
-          : `All characters matched ${contactName}'s verified address cleanly.`,
+          ? "1–2 middle characters differed! A poisoning bot matched both the start and end of your contact's address."
+          : `Every character matched ${contactName}'s verified address cleanly.`,
       },
       {
         id: "reject-contact",
@@ -434,8 +443,8 @@ function genAddressPoisonCrisis(rng) {
         correct: isAttack,
         outcomeTitle: isAttack ? "SURVIVED — POISONING CAUGHT" : "FALSE ALARM — EXACT MATCH",
         outcomeText: isAttack
-          ? "Great catch! Never trust an address copied blindly from transaction history."
-          : "Both addresses were character-for-character identical! (-0.15 BTC penalty)",
+          ? "Insane catch! Never copy addresses from tx history without checking the full string."
+          : "Both addresses were character-for-character identical! (-0.45 BTC penalty)",
       },
     ]),
     remedyKey: "hardwareWallet",
@@ -507,53 +516,54 @@ function genUtxoCrisis(rng) {
 }
 
 function genPhishOrLegitEmailCrisis(rng) {
-  const isAttack = rng() < 0.52;
+  const isAttack = rng() < 0.54;
   if (isAttack) {
+    // Brutal: calm, polite spear-phishing with subtle lookalike domains!
     const trap = pick(rng, [
       {
-        from: "security-alerts@hw-wallet-support.co",
-        subject: "[URGENT] Migrate Your Vault Within 2 Hours",
-        body: "A critical firmware issue affects your device batch. Enter your 24-word recovery seed on our migration portal immediately to protect your funds.",
-        cta: "https://migrate-vault-patch[.]co/recover",
+        from: "releases@sparrowwaIlet.com",
+        subject: "Sparrow v2.1.4 Maintenance Update",
+        body: "A routine update is ready. To preserve your local watch-only history during migration, enter your 12-word recovery backup in the upgrade wizard below.",
+        cta: "https://sparrowwaIlet[.]com/upgrade",
       },
       {
-        from: "compliance@bitbox-verify-kyc.net",
-        subject: "Action Required: Verify Your Self-Custody Seed",
-        body: "Updated rules require confirming your 12/24-word recovery phrase within 24 hours to prevent automatic wallet suspension.",
-        cta: "https://bitbox-verify-kyc[.]net/seed-check",
+        from: "security@bitbox-swiss.com",
+        subject: "Quarterly Firmware Notes — Recovery Check",
+        body: "Firmware v9.22 improves Taproot signing. Before updating, verify your 24-word seed checksum via our quick browser verification portal.",
+        cta: "https://bitbox-swiss[.]com/verify-seed",
       },
       {
-        from: "support@sparrow-wallet-org.info",
-        subject: "Critical Patch: Re-Sync Your Seed Phrase",
-        body: "Download our emergency hotfix and paste your mnemonic words into the sync tool to prevent transaction loss.",
-        cta: "https://sparrow-wallet-org[.]info/patch",
+        from: "support@coinkite.support-desk.co",
+        subject: "Order #48219 — Coldcard Batch Check",
+        body: "To confirm your Coldcard serial number and activate warranty coverage, please sign in with your device's initial 12/24 recovery words.",
+        cta: "https://coinkite.support-desk[.]co/warranty",
       },
     ]);
     return {
       id: "proc-email-atk",
       family: "phish",
       isAttack: true,
-      title: pick(rng, ["Inbox Security Notice", "Wallet Alert Email", "Account Security Message"]),
+      title: pick(rng, ["Inbox Security Notice", "Wallet Release Bulletin", "Vendor Advisory Email"]),
       category: "EMAIL AUDIT",
-      stakeBtc: 0.7,
-      brief: "Inspect the sender domain, urgency, and instructions carefully before acting.",
+      stakeBtc: 1.1,
+      brief: "Inspect the sender domain, tone, and request carefully before deciding.",
       evidence: { type: "email", ...trap },
       actions: shuffle(rng, [
         {
           id: "follow-email",
           label: "Follow Instructions in Email",
           correct: false,
-          outcomeTitle: "REKT BY PHISHING EMAIL",
+          outcomeTitle: "REKT BY SPEAR-PHISHING",
           outcomeText:
-            "Lookalike domain + artificial urgency + asking for seed words = 100% phishing. Seed phrases NEVER go into any website.",
+            "Calm wording fooled you! Look closely at the spoofed domain AND the request for recovery words—no legitimate vendor ever asks for seed words online.",
         },
         {
           id: "ignore-email",
-          label: "Delete Email & Check Official Bookmark Manually",
+          label: "Delete Email — Phishing Detected",
           correct: true,
-          outcomeTitle: "SURVIVED — PHISH TRASHED",
+          outcomeTitle: "SURVIVED — SPEAR-PHISH CAUGHT",
           outcomeText:
-            "Good read! Never follow urgent security email links or enter seed words online.",
+            "Elite catch! Modern spear-phishing sounds calm and polite—always spot lookalike domains and never enter seed words anywhere.",
         },
       ]),
       remedyKey: "steelBackup",
@@ -581,25 +591,24 @@ function genPhishOrLegitEmailCrisis(rng) {
     isAttack: false,
     title: pick(rng, ["Inbox Security Notice", "Wallet Release Bulletin", "Vendor Advisory Email"]),
     category: "EMAIL AUDIT",
-    stakeBtc: 0.15,
+    stakeBtc: 0.45,
     brief: "Inspect the sender domain, tone, and instructions before deciding how to respond.",
     evidence: { type: "email", ...legit },
     actions: shuffle(rng, [
       {
         id: "calm-verify",
-        label: "Treat as Routine Notice — Verify via Official Bookmark Later",
+        label: "Treat as Routine Notice — Verify via Bookmark Later",
         correct: true,
         outcomeTitle: "SURVIVED — CALM VERIFICATION",
-        outcomeText:
-          "Spot on! Legitimate notices never rush you, never ask for seed words, and tell you to verify independently.",
+        outcomeText: "Legitimate notice: real domain, zero seed requests, zero links.",
       },
       {
         id: "panic-sweep",
-        label: "Panic! Immediately Sweep Cold Storage to a Phone Hot Wallet",
+        label: "Delete & Emergency-Sweep Cold Storage to Hot Wallet",
         correct: false,
         outcomeTitle: "FALSE ALARM — PANIC MOVE HURT YOU",
         outcomeText:
-          "That was a calm, legitimate release notice with zero links! Panic-sweeping cold storage into a hot wallet creates unnecessary risk. (-0.15 BTC penalty)",
+          "That was a calm, legitimate release notice with zero links! Panic-sweeping cold storage creates unnecessary risk. (-0.45 BTC penalty)",
       },
     ]),
     remedyKey: "multisigCoordinator",
@@ -682,9 +691,9 @@ function genNostrSigningCrisis(rng) {
     rows = [
       { k: "Client App", v: `${appName} (NIP-07)` },
       { k: "Event Kind", v: "Kind 0 (Profile Metadata)" },
-      { k: "Payload", v: '{"lud16":"drop99@drain.io","name":"Random21m"}' },
+      { k: "Payload", v: '{"lud16":"keywest@str1ke.me","name":"Random21m"}' },
     ];
-    explain = "Malicious Kind 0 event! It tried to overwrite your profile's Lightning address (lud16) so future zaps go to drop99@drain.io.";
+    explain = "Sneaky Kind 0 typosquat! It tried to silently swap your lud16 Lightning address to keywest@str1ke.me (digit '1' instead of 'i')!";
   } else {
     rows = [
       { k: "Client App", v: `${appName} (NIP-07)` },
@@ -724,8 +733,8 @@ function genNostrSigningCrisis(rng) {
 }
 
 function genPsbtSighashCrisis(rng) {
-  const isAttack = rng() < 0.52;
-  const attackType = isAttack ? pick(rng, ["bad-sighash", "extra-input"]) : "clean";
+  const isAttack = rng() < 0.54;
+  const attackType = isAttack ? pick(rng, ["bad-sighash", "hidden-fee-math", "extra-input"]) : "clean";
   const sendAmt = +(0.05 + rng() * 0.2).toFixed(3);
   const chgAmt = +(0.2 + rng() * 0.15).toFixed(3);
   const expectedIn = +(sendAmt + chgAmt + 0.0002).toFixed(4);
@@ -733,12 +742,16 @@ function genPsbtSighashCrisis(rng) {
 
   let inputsVal = `1 input (${expectedIn.toFixed(4)} BTC)`;
   let outputsVal = `${sendAmt.toFixed(3)} BTC + ${chgAmt.toFixed(3)} BTC change`;
-  let explain = "Clean PSBT: single input matches outputs + small fee, and uses SIGHASH_ALL.";
+  let explain = "Clean PSBT: inputs match outputs + normal 20,000-sat fee, with SIGHASH_ALL.";
 
   if (attackType === "extra-input") {
     const extraVault = +(0.9 + rng() * 0.7).toFixed(3);
     inputsVal = `2 inputs (${expectedIn.toFixed(4)} BTC + ${extraVault.toFixed(3)} BTC)`;
-    explain = `Total inputs included an unexpected extra ${extraVault.toFixed(3)} BTC UTXO that wasn't accounted for in your outputs!`;
+    explain = `Total inputs bundled an extra ${extraVault.toFixed(3)} BTC UTXO unaccounted for in outputs!`;
+  } else if (attackType === "hidden-fee-math") {
+    const sneakIn = +(sendAmt + chgAmt + 0.1).toFixed(4);
+    inputsVal = `1 input (${sneakIn.toFixed(4)} BTC)`;
+    explain = `Mental-math trap! Input was ${sneakIn.toFixed(4)} BTC while outputs totaled ${(sendAmt + chgAmt).toFixed(4)} BTC—quietly burning 0.1000 BTC as a miner fee!`;
   } else if (attackType === "bad-sighash") {
     explain = `${sigFlag} does not commit to transaction outputs—an attacker can redirect your coins after you sign!`;
   }
@@ -749,8 +762,8 @@ function genPsbtSighashCrisis(rng) {
     isAttack,
     title: pick(rng, ["PSBT Payload Audit", "Raw PSBT Inspection", "SIGHASH & Input Check"]),
     category: "PSBT AUDIT",
-    stakeBtc: isAttack ? 0.9 : 0.15,
-    brief: `You're sending ${sendAmt.toFixed(3)} BTC. Inspect total inputs, outputs, and SIGHASH flag in the decoded PSBT.`,
+    stakeBtc: isAttack ? 1.15 : 0.45,
+    brief: `Verify that inputs minus outputs leaves a normal fee and uses SIGHASH_ALL.`,
     evidence: {
       type: "tx-summary",
       rows: [
@@ -773,7 +786,7 @@ function genPsbtSighashCrisis(rng) {
         label: "Reject PSBT",
         correct: isAttack,
         outcomeTitle: isAttack ? "SURVIVED — PSBT TRAP CAUGHT" : "FALSE ALARM — PSBT WAS CLEAN",
-        outcomeText: isAttack ? explain : `${explain} (-0.15 BTC penalty)`,
+        outcomeText: isAttack ? explain : `${explain} (-0.45 BTC penalty)`,
       },
     ]),
     remedyKey: "practiceDryrun",
@@ -784,7 +797,7 @@ function genBip39FingerprintCrisis(rng) {
   const expectedFp = randChars(rng, HEX_CHARS, 8);
   const isAttack = rng() < 0.52;
   const mismatchType = isAttack ? pick(rng, ["fp-mismatch", "path-mismatch"]) : "clean";
-  const actualFp = mismatchType === "fp-mismatch" ? mutateString(rng, expectedFp, 0, 7, randInt(rng, 1, 2), HEX_CHARS) : expectedFp;
+  const actualFp = mismatchType === "fp-mismatch" ? mutateConfusable(rng, expectedFp, 0, 7, 1, HEX_CHARS, CONFUSABLE_HEX) : expectedFp;
   const expectedPath = pick(rng, ["m/84'/0'/0'", "m/86'/0'/0'"]);
   const actualPath = mismatchType === "path-mismatch" ? pick(rng, ["m/44'/0'/0'", "m/49'/0'/0'"]) : expectedPath;
 
