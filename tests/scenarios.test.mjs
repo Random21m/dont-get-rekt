@@ -32,13 +32,15 @@ test("daily gauntlet is deterministic per UTC day and distinct across days", () 
   );
 });
 
-test("CSPRNG procedural stress test: 150 runs produce unique entropy, both Attack & Legit, and valid remedies", () => {
+test("CSPRNG procedural stress test: all 14 generators + 250 endless runs produce unique entropy, Attack & Legit, and valid remedies", () => {
+  assert.equal(PROCEDURAL_GENERATORS.length, 14);
   let attackCount = 0;
   let legitCount = 0;
   const seenCompareValues = new Set();
+  const seenFamilies = new Set();
   const firstActionIds = new Set();
 
-  for (let i = 0; i < 150; i++) {
+  for (let i = 0; i < 250; i++) {
     const sc = generateNextEndlessCrisis([]);
     assert.ok(sc.title && sc.brief && sc.evidence);
     assert.ok(sc.stakeBtc > 0 && sc.stakeBtc <= STARTING_STACK_BTC);
@@ -47,6 +49,7 @@ test("CSPRNG procedural stress test: 150 runs produce unique entropy, both Attac
     const hasWin = sc.actions.some((a) => a.correct === true || a.correct === "utxo-check");
     assert.ok(hasWin, `no winning path for ${sc.id}`);
 
+    seenFamilies.add(sc.family);
     if (sc.isAttack) attackCount++;
     else legitCount++;
 
@@ -58,9 +61,10 @@ test("CSPRNG procedural stress test: 150 runs produce unique entropy, both Attac
     }
   }
 
-  assert.ok(attackCount > 25, `expected many attacks, got ${attackCount}`);
-  assert.ok(legitCount > 10, `expected legit transactions too, got ${legitCount}`);
-  assert.ok(seenCompareValues.size > 15, "expected fresh CSPRNG addresses/hashes");
+  assert.ok(seenFamilies.size >= 18, `expected wide variety of families, got ${seenFamilies.size}`);
+  assert.ok(attackCount > 50, `expected many attacks, got ${attackCount}`);
+  assert.ok(legitCount > 30, `expected legit transactions too, got ${legitCount}`);
+  assert.ok(seenCompareValues.size > 25, "expected fresh CSPRNG addresses/hashes");
   assert.equal(firstActionIds.size, 2, "expected shuffled button order (both win-first and lose-first)");
 });
 

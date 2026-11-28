@@ -577,6 +577,332 @@ function genPhishOrLegitEmailCrisis(rng) {
   };
 }
 
+function genCashuMintCrisis(rng) {
+  const isAttack = rng() < 0.56;
+  const attackType = isAttack ? pick(rng, ["http-spoof", "huge-custodial"]) : "clean";
+  let mintUrl = pick(rng, ["https://mint.minibits.cash/Bitcoin", "https://8333.space:3338", "https://mint.coinos.io"]);
+  let amountSats = pick(rng, [15000, 25000, 42000, 50000]);
+  let dleq = "Verified ✓ (NUT-12)";
+  let explain = "";
+
+  if (attackType === "http-spoof") {
+    mintUrl = pick(rng, ["http://mint-free-sats[.]xyz/v1", "http://cashu-bonus-mint[.]top/Bitcoin"]);
+    dleq = "MISSING / UNVERIFIED";
+    explain = "Unencrypted HTTP + sketchy unknown mint with missing DLEQ proofs—depositing there risks instant rugpull or MITM token theft.";
+  } else if (attackType === "huge-custodial") {
+    amountSats = pick(rng, [2500000, 5000000, 8000000]);
+    explain = `Cashu mints are custodial! Never park ${(amountSats / 1e8).toFixed(2)} BTC (${amountSats.toLocaleString()} sats) on a mint—keep only pocket spending cash there and sweep savings to self-custody.`;
+  } else {
+    explain = `Sensible Cashu usage: HTTPS mint, verified DLEQ proofs, and modest pocket-cash amount (${amountSats.toLocaleString()} sats).`;
+  }
+
+  return {
+    id: `proc-cashu-${attackType}`,
+    family: "cashu",
+    isAttack,
+    title: "Cashu Ecash Mint Deposit",
+    category: "CASHU ECASH",
+    stakeBtc: isAttack ? 0.35 : 0.12,
+    brief: `You're about to mint ${amountSats.toLocaleString()} sats of Cashu ecash. Check the mint URL, proof verification, and custodial exposure before depositing.`,
+    evidence: {
+      type: "tx-summary",
+      rows: [
+        { k: "Mint Endpoint", v: mintUrl },
+        { k: "Deposit Amount", v: `${amountSats.toLocaleString()} sats (${(amountSats / 1e8).toFixed(4)} BTC)` },
+        { k: "DLEQ Blind-Sig Proofs", v: dleq },
+        { k: "Custody Model", v: "Custodial ecash mint (pocket cash only)" },
+      ],
+    },
+    actions: shuffle(rng, [
+      {
+        id: "mint-now",
+        label: "Deposit & Mint Ecash",
+        correct: !isAttack,
+        outcomeTitle: isAttack ? "REKT BY CUSTODIAL MINT RISK" : "CLEAN ECASH MINTED",
+        outcomeText: explain,
+      },
+      {
+        id: "skip-mint",
+        label: "Abort Mint Deposit",
+        correct: isAttack,
+        outcomeTitle: isAttack ? "SURVIVED — MINT RISK AVOIDED" : "FALSE ALARM — SAFE POCKET DEPOSIT",
+        outcomeText: isAttack
+          ? explain
+          : `${explain} No reason to abort a small, verified pocket-cash swap! (-0.12 BTC penalty)`,
+      },
+    ]),
+    remedyKey: "hardwareWallet",
+  };
+}
+
+function genNostrSigningCrisis(rng) {
+  const isAttack = rng() < 0.56;
+  const attackType = isAttack ? pick(rng, ["nsec-paste", "lud16-hijack"]) : "clean";
+  const appName = pick(rng, ["NostrMarket.app", "ZapDeck.social", "SatsFeed.io", "RelayHub.xyz"]);
+  let rows = [];
+  let explain = "";
+
+  if (attackType === "nsec-paste") {
+    rows = [
+      { k: "Web App", v: appName },
+      { k: "Login Method", v: "Paste raw nsec1... private key into web form" },
+      { k: "Permissions", v: "Full permanent control of your Nostr identity" },
+    ];
+    explain = "NEVER paste your raw nsec1 private key into a website! Use a NIP-07 browser signer or NIP-46 bunker so the site never sees your private key.";
+  } else if (attackType === "lud16-hijack") {
+    rows = [
+      { k: "Web App", v: `${appName} (via NIP-07 signer)` },
+      { k: "Event Kind", v: "Kind 0 (Overwrite Profile Metadata)" },
+      { k: "Payload Snippet", v: '{"lud16":"attacker99@drain.io","name":"Random21m"}' },
+    ];
+    explain = "Sneaky Kind 0 payload! That app tried to overwrite your Nostr profile's Lightning address (lud16) so all your future zaps route to an attacker.";
+  } else {
+    rows = [
+      { k: "Web App", v: `${appName} (via NIP-07 signer)` },
+      { k: "Event Kind", v: "Kind 1 (Public Short Note)" },
+      { k: "Payload Snippet", v: '{"content":"gm bitcoiners ⚡ #bitcoin"}' },
+    ];
+    explain = "Clean NIP-07 signature request for an ordinary Kind 1 text note—your nsec stays isolated in your signer.";
+  }
+
+  return {
+    id: `proc-nostr-${attackType}`,
+    family: "nostr",
+    isAttack,
+    title: "Nostr Signer Prompt",
+    category: "NOSTR SECURITY",
+    stakeBtc: isAttack ? 0.3 : 0.12,
+    brief: `${appName} is asking you to authenticate / sign an event. Inspect the method and event payload before approving.`,
+    evidence: { type: "tx-summary", rows },
+    actions: shuffle(rng, [
+      {
+        id: "approve-nostr",
+        label: "Approve & Sign",
+        correct: !isAttack,
+        outcomeTitle: isAttack ? "REKT — NOSTR IDENTITY COMPROMISED" : "SAFE NOSTR EVENT SIGNED",
+        outcomeText: explain,
+      },
+      {
+        id: "reject-nostr",
+        label: "Reject Request",
+        correct: isAttack,
+        outcomeTitle: isAttack ? "SURVIVED — NOSTR TRAP BLOCKED" : "FALSE ALARM — HARMLESS NOTE",
+        outcomeText: isAttack
+          ? explain
+          : `${explain} Checking Kind and payload showed it was completely harmless! (-0.12 BTC penalty)`,
+      },
+    ]),
+    remedyKey: "multisigCoordinator",
+  };
+}
+
+function genPsbtSighashCrisis(rng) {
+  const isAttack = rng() < 0.56;
+  const attackType = isAttack ? pick(rng, ["bad-sighash", "extra-input"]) : "clean";
+  const sendAmt = +(0.05 + rng() * 0.2).toFixed(3);
+  const sigFlag = attackType === "bad-sighash" ? pick(rng, ["SIGHASH_NONE", "SIGHASH_NONE | ANYONECANPAY"]) : "SIGHASH_ALL";
+  const inputSummary =
+    attackType === "extra-input"
+      ? `2 inputs (0.300 BTC + HIDDEN 1.400 BTC cold UTXO)`
+      : `1 input (${(sendAmt + 0.25).toFixed(3)} BTC — expected)`;
+  const explain =
+    attackType === "bad-sighash"
+      ? `${sigFlag} does NOT commit to any outputs—anyone can rewrite where your Bitcoin goes after you sign! Standard spends must use SIGHASH_ALL.`
+      : attackType === "extra-input"
+        ? "A hidden 1.400 BTC cold-vault input was quietly bundled into this PSBT! Always inspect total input count and value before signing."
+        : "Clean PSBT: single expected input, verified outputs, and standard SIGHASH_ALL commitment.";
+
+  return {
+    id: `proc-psbt-${attackType}`,
+    family: "psbt",
+    isAttack,
+    title: "PSBT Deep Inspection",
+    category: "PSBT AUDIT",
+    stakeBtc: isAttack ? 0.9 : 0.15,
+    brief: `You loaded a PSBT to send ${sendAmt.toFixed(3)} BTC. Inspect the inputs and SIGHASH flag before signing.`,
+    evidence: {
+      type: "tx-summary",
+      rows: [
+        { k: "Inputs", v: inputSummary },
+        { k: "Recipient Output", v: `${sendAmt.toFixed(3)} BTC → ${shortAddr(makeBech32(rng))}` },
+        { k: "Change Output", v: `0.2498 BTC → Your Verified Change ✓` },
+        { k: "SIGHASH Flag", v: sigFlag },
+      ],
+    },
+    actions: shuffle(rng, [
+      {
+        id: "sign-psbt",
+        label: "Sign PSBT",
+        correct: !isAttack,
+        outcomeTitle: isAttack ? "REKT BY MALICIOUS PSBT" : "CLEAN PSBT SIGNED",
+        outcomeText: explain,
+      },
+      {
+        id: "reject-psbt",
+        label: "Reject PSBT",
+        correct: isAttack,
+        outcomeTitle: isAttack ? "SURVIVED — PSBT TRAP CAUGHT" : "FALSE ALARM — PSBT WAS CLEAN",
+        outcomeText: isAttack ? explain : `${explain} (-0.15 BTC penalty)`,
+      },
+    ]),
+    remedyKey: "practiceDryrun",
+  };
+}
+
+function genBip39FingerprintCrisis(rng) {
+  const expectedFp = randChars(rng, HEX_CHARS, 8);
+  const isAttack = rng() < 0.56;
+  const mismatchType = isAttack ? pick(rng, ["fp-mismatch", "path-mismatch"]) : "clean";
+  const actualFp = mismatchType === "fp-mismatch" ? mutateString(rng, expectedFp, 1, 7, randInt(rng, 1, 2), HEX_CHARS) : expectedFp;
+  const expectedPath = pick(rng, ["m/84'/0'/0'", "m/86'/0'/0'"]);
+  const actualPath = mismatchType === "path-mismatch" ? "m/44'/0'/0'" : expectedPath;
+
+  const explain =
+    mismatchType === "fp-mismatch"
+      ? `Master fingerprint mismatch (${expectedFp} vs ${actualFp})! That means a different seed or a passphrase typo—depositing now sends funds to a wallet you didn't intend.`
+      : mismatchType === "path-mismatch"
+        ? `Derivation path mismatch (${expectedPath} vs ${actualPath})! Your coordinator expects ${expectedPath}, not Legacy m/44'/0'/0'.`
+        : `Exact match: master fingerprint ${expectedFp} and derivation path ${expectedPath} both match your hardware signer.`;
+
+  return {
+    id: `proc-fp-${mismatchType}`,
+    family: "fingerprint",
+    isAttack,
+    title: "Master Fingerprint & Path Check",
+    category: "KEY VERIFICATION",
+    stakeBtc: isAttack ? 0.6 : 0.15,
+    brief: "You imported your watch-only xpub into a new computer. Compare your hardware signer's Master Fingerprint and derivation path against the coordinator before receiving funds.",
+    evidence: {
+      type: "compare",
+      leftLabel: "HARDWARE SIGNER (EXPECTED)",
+      leftValue: `[${expectedFp}] ${expectedPath}`,
+      rightLabel: "DESKTOP COORDINATOR (ACTUAL)",
+      rightValue: `[${actualFp}] ${actualPath}`,
+      hint: "Master fingerprint (8 hex chars) + derivation path must match 100%.",
+    },
+    actions: shuffle(rng, [
+      {
+        id: "accept-xpub",
+        label: "Verified — Use This Receive Wallet",
+        correct: !isAttack,
+        outcomeTitle: isAttack ? "REKT — WRONG WALLET DERIVATION" : "WATCH-ONLY WALLET VERIFIED",
+        outcomeText: explain,
+      },
+      {
+        id: "reject-xpub",
+        label: "Stop! Fingerprint or Path Mismatch",
+        correct: isAttack,
+        outcomeTitle: isAttack ? "SURVIVED — MISMATCH CAUGHT" : "FALSE ALARM — EXACT MATCH",
+        outcomeText: isAttack ? explain : `${explain} (-0.15 BTC penalty)`,
+      },
+    ]),
+    remedyKey: "practiceDryrun",
+  };
+}
+
+function genMultisigQuorumCrisis(rng) {
+  const k1 = randChars(rng, HEX_CHARS, 8);
+  const k2 = randChars(rng, HEX_CHARS, 8);
+  const k3 = randChars(rng, HEX_CHARS, 8);
+  const isAttack = rng() < 0.56;
+  const bugType = isAttack ? pick(rng, ["3-of-3", "dup-key"]) : "clean";
+
+  const quorum = bugType === "3-of-3" ? "3-of-3 (ALL keys required!)" : "2-of-3 (any 2 keys spend)";
+  const key3Shown = bugType === "dup-key" ? `${k2} (DUPLICATE of Key #2!)` : `${k3} (Offsite Steel)`;
+  const explain =
+    bugType === "3-of-3"
+      ? "You accidentally set a 3-of-3 quorum instead of 2-of-3! Losing even ONE key would permanently lock your entire vault with zero redundancy."
+      : bugType === "dup-key"
+        ? `Key #3 has the exact same fingerprint (${k2}) as Key #2—your vault isn't really a 3-key multisig!`
+        : "Clean 2-of-3 multisig: three distinct hardware fingerprints and a fault-tolerant 2-of-3 quorum.";
+
+  return {
+    id: `proc-multisig-${bugType}`,
+    family: "multisig",
+    isAttack,
+    title: "Multisig Vault Policy Review",
+    category: "MULTISIG",
+    stakeBtc: isAttack ? 0.85 : 0.15,
+    brief: "You're finalizing a brand-new 2-of-3 family multisig vault before depositing savings. Audit the quorum policy and all 3 co-signer fingerprints.",
+    evidence: {
+      type: "tx-summary",
+      rows: [
+        { k: "Target Policy", v: "2-of-3 Multisig (P2WSH)" },
+        { k: "Configured Quorum", v: quorum },
+        { k: "Key #1", v: `${k1} (Home Signer)` },
+        { k: "Key #2", v: `${k2} (Bank Vault)` },
+        { k: "Key #3", v: key3Shown },
+      ],
+    },
+    actions: shuffle(rng, [
+      {
+        id: "fund-vault",
+        label: "Policy Looks Good — Fund Vault",
+        correct: !isAttack,
+        outcomeTitle: isAttack ? "REKT BY BROKEN MULTISIG SETUP" : "MULTISIG VAULT VERIFIED",
+        outcomeText: explain,
+      },
+      {
+        id: "fix-vault",
+        label: "Stop! Fix Quorum / Co-Signers First",
+        correct: isAttack,
+        outcomeTitle: isAttack ? "SURVIVED — VAULT BUG CAUGHT" : "FALSE ALARM — VAULT IS SOLID",
+        outcomeText: isAttack ? explain : `${explain} (-0.15 BTC penalty)`,
+      },
+    ]),
+    remedyKey: "steelBackup",
+  };
+}
+
+function genRbfReplaceCrisis(rng) {
+  const isAttack = rng() < 0.56;
+  const saleAmt = +(0.015 + rng() * 0.035).toFixed(4);
+  const confs = isAttack ? 0 : randInt(rng, 2, 4);
+  const feeRate = isAttack ? 1 : randInt(rng, 10, 28);
+  const rbfFlag = isAttack ? "RBF Enabled (replaceable!)" : "Settled in block (final)";
+  const explain = isAttack
+    ? "0 confirmations + RBF enabled at 1 sat/vB! As soon as the buyer walks away with your laptop, they can double-spend that unconfirmed tx back to themselves. Wait for 1+ block confirmation (or use Lightning)!"
+    : `${confs} on-chain confirmations in Bitcoin blocks! The payment of ${saleAmt.toFixed(4)} BTC is settled—safe to hand over the item.`;
+
+  return {
+    id: `proc-rbf-${isAttack ? "0conf" : "confirmed"}`,
+    family: "zeroconf",
+    isAttack,
+    title: "In-Person Sale: Payment Status",
+    category: "SETTLEMENT",
+    stakeBtc: isAttack ? 0.35 : 0.12,
+    brief: `You're selling a laptop in person to a stranger for ${saleAmt.toFixed(4)} BTC. Their payment just appeared on your wallet screen—is it safe to hand over the laptop right now?`,
+    evidence: {
+      type: "tx-summary",
+      rows: [
+        { k: "Amount Shown", v: `${saleAmt.toFixed(4)} BTC (matches price)` },
+        { k: "Confirmations", v: confs === 0 ? "0 confirmations (Unconfirmed in mempool)" : `${confs} confirmations ✓` },
+        { k: "Fee Rate", v: `${feeRate} sat/vB` },
+        { k: "Replaceability", v: rbfFlag },
+      ],
+    },
+    actions: shuffle(rng, [
+      {
+        id: "hand-over",
+        label: "Hand Over Laptop Now",
+        correct: !isAttack,
+        outcomeTitle: isAttack ? "REKT BY 0-CONF RBF DOUBLE-SPEND" : "SETTLED SALE COMPLETE",
+        outcomeText: explain,
+      },
+      {
+        id: "wait-conf",
+        label: "Wait for Block Confirmation First",
+        correct: isAttack,
+        outcomeTitle: isAttack ? "SURVIVED — DOUBLE-SPEND BLOCKED" : "FALSE ALARM — ALREADY CONFIRMED",
+        outcomeText: isAttack
+          ? explain
+          : `It already had ${confs} block confirmations! That payment was fully settled. (-0.12 BTC penalty)`,
+      },
+    ]),
+    remedyKey: "multisigCoordinator",
+  };
+}
+
 export const PROCEDURAL_GENERATORS = [
   genClipboardCrisis,
   genHardwareCrisis,
@@ -586,6 +912,12 @@ export const PROCEDURAL_GENERATORS = [
   genAddressPoisonCrisis,
   genUtxoCrisis,
   genPhishOrLegitEmailCrisis,
+  genCashuMintCrisis,
+  genNostrSigningCrisis,
+  genPsbtSighashCrisis,
+  genBip39FingerprintCrisis,
+  genMultisigQuorumCrisis,
+  genRbfReplaceCrisis,
 ];
 
 /* ============================================================================
@@ -1062,17 +1394,18 @@ export function generateRun({ mode = "daily", count = 5, date = new Date() } = {
 /** Generates ONE next unpredictable crisis for Endless ("Survive Until Rekt") mode */
 export function generateNextEndlessCrisis(recentFamilies = []) {
   const rng = createEntropyRng();
-  // 70% procedural (infinite variety + Legit/Attack coin flip), 30% curated
-  const useProc = rng() < 0.7;
+  // 78% procedural (14 infinite CSPRNG families + Legit/Attack coin flip), 22% curated
+  const useProc = rng() < 0.78;
   if (useProc) {
+    const recent = recentFamilies.slice(-6);
     const candidates = PROCEDURAL_GENERATORS.filter((fn) => {
       const name = fn.name.toLowerCase();
-      return !recentFamilies.slice(-2).some((f) => name.includes(f));
+      return !recent.some((f) => name.includes(f));
     });
     const gen = pick(rng, candidates.length ? candidates : PROCEDURAL_GENERATORS);
     return gen(rng);
   }
-  const candidates = CURATED_TEMPLATES.filter((t) => !recentFamilies.slice(-4).includes(t.id));
+  const candidates = CURATED_TEMPLATES.filter((t) => !recentFamilies.slice(-6).includes(t.id));
   const tpl = pick(rng, candidates.length ? candidates : CURATED_TEMPLATES);
   return instantiateCurated(rng, tpl);
 }
