@@ -83,7 +83,7 @@ export function renderScorecardCanvas(canvas, { mode, dayNum, results, finalStac
 
   ctx.fillStyle = "#f7931a";
   ctx.font = "bold 28px monospace";
-  ctx.fillText("₿ DON'T GET REKT // SELF-CUSTODY REPORT CARD", 64, 92);
+  ctx.fillText("₿ DON'T GET REKT // SELF-CUSTODY REPORT CARD", 64, 92, w - 128);
 
   ctx.fillStyle = "#9aa4b2";
   ctx.font = "22px monospace";
@@ -93,18 +93,19 @@ export function renderScorecardCanvas(canvas, { mode, dayNum, results, finalStac
       : mode === "endless"
         ? `ENDLESS SURVIVAL MODE (${total} ROUNDS)`
         : "12-CRISIS ENTROPY DRILL";
-  ctx.fillText(modeLabel, 64, 130);
+  ctx.fillText(modeLabel, 64, 130, w - 128);
 
   ctx.fillStyle = rank.color;
   ctx.font = "bold 62px monospace";
-  ctx.fillText(rank.title, 64, 224);
+  ctx.fillText(rank.title, 64, 224, w - 128);
 
   ctx.fillStyle = "#eef2f6";
   ctx.font = "bold 34px monospace";
   ctx.fillText(
     `SURVIVED: ${survived}/${total}   ·   STACK KEPT: ${finalStackBtc.toFixed(2)} / ${startingStackBtc.toFixed(2)} BTC`,
     64,
-    284
+    284,
+    w - 128
   );
 
   // Up to 16 crisp tiles in one row
@@ -124,6 +125,12 @@ export function renderScorecardCanvas(canvas, { mode, dayNum, results, finalStac
     ctx.font = `bold ${visible.length > 10 ? 26 : 32}px monospace`;
     ctx.fillText(r.survived ? "✓" : "✗", x + (visible.length > 10 ? 14 : 18), y + (visible.length > 10 ? 34 : 42));
   });
+  if (results.length > 16) {
+    const extraX = 64 + 16 * (tileSize + gap) + 6;
+    ctx.fillStyle = "#9aa4b2";
+    ctx.font = "bold 24px monospace";
+    ctx.fillText(`+${results.length - 16}`, extraX, 353, w - extraX - 48);
+  }
 
   // Recent 10 breakdown lines in 2 columns
   ctx.font = "19px monospace";
@@ -131,17 +138,17 @@ export function renderScorecardCanvas(canvas, { mode, dayNum, results, finalStac
   recent.slice(0, 5).forEach((r, idx) => {
     ctx.fillStyle = r.survived ? "#38d996" : "#ff4d5a";
     const status = r.survived ? "[OK]  " : "[REKT]";
-    ctx.fillText(`${status} ${r.scenario.title}`, 64, 424 + idx * 27);
+    ctx.fillText(`${status} ${r.scenario.title}`, 64, 424 + idx * 27, 520);
   });
   if (recent.length > 5) {
     recent.slice(5, 10).forEach((r, idx) => {
       ctx.fillStyle = r.survived ? "#38d996" : "#ff4d5a";
       const status = r.survived ? "[OK]  " : "[REKT]";
-      ctx.fillText(`${status} ${r.scenario.title}`, 610, 424 + idx * 27);
+      ctx.fillText(`${status} ${r.scenario.title}`, 610, 424 + idx * 27, 520);
     });
   }
 
   ctx.fillStyle = "#9aa4b2";
   ctx.font = "20px monospace";
-  ctx.fillText(`PLAY FREE (OFFLINE · NO TRACKING): ${SITE_CONFIG.shareUrl}`, 64, 580);
+  ctx.fillText(`PLAY FREE (OFFLINE · NO TRACKING): ${SITE_CONFIG.shareUrl}`, 64, 580, w - 128);
 }

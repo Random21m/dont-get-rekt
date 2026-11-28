@@ -28,7 +28,16 @@ const state = {
   hardwareInspected: false,
   diffRevealed: false,
   selectedUtxos: new Set(),
+  lastModalTrigger: null,
 };
+
+function getBaseTimeLeft() {
+  return state.mode === "endless" ? Math.max(8, 15 - Math.floor(state.index / 2)) : 15;
+}
+
+function scrollToTop() {
+  window.scrollTo({ top: 0, behavior: "instant" });
+}
 
 function stopTimer() {
   if (state.timerId) {
@@ -55,8 +64,12 @@ function startTimerIfPanic() {
   }
   if (!state.panicMode || state.screen !== "play") return;
   // Brutal clock: 15s base, tightening down to 8s in Endless!
-  const base = state.mode === "endless" ? Math.max(8, 15 - Math.floor(state.index / 2)) : 15;
-  state.timeLeft = base;
+  state.timeLeft = getBaseTimeLeft();
+  const initialEl = document.getElementById("panic-clock");
+  if (initialEl) {
+    initialEl.textContent = `⏱ ${state.timeLeft}s`;
+    initialEl.classList.toggle("clock-urgent", state.timeLeft <= 5);
+  }
   state.timerId = setInterval(() => {
     state.timeLeft -= 1;
     const el = document.getElementById("panic-clock");
@@ -90,6 +103,7 @@ function handleTimeout() {
   sfx.rekt();
   state.screen = "debrief";
   render();
+  scrollToTop();
 }
 
 function loadStats() {
@@ -169,8 +183,10 @@ function startRun(mode) {
     state.queue = [first];
   }
 
+  state.timeLeft = getBaseTimeLeft();
   state.screen = "play";
   render();
+  scrollToTop();
   startTimerIfPanic();
 }
 
@@ -181,6 +197,7 @@ function finishRun() {
   state.screen = "summary";
   if (state.results.length > 0 && survived === state.results.length) sfx.victory();
   render();
+  scrollToTop();
 }
 
 function handleAction(actionId) {
@@ -208,6 +225,7 @@ function handleAction(actionId) {
 
   state.screen = "debrief";
   render();
+  scrollToTop();
 }
 
 function nextScenario() {
@@ -224,8 +242,10 @@ function nextScenario() {
     const next = generateNextEndlessCrisis(state.recentFamilies);
     state.recentFamilies.push(next.family);
     state.queue.push(next);
+    state.timeLeft = getBaseTimeLeft();
     state.screen = "play";
     render();
+    scrollToTop();
     startTimerIfPanic();
     return;
   }
@@ -234,8 +254,10 @@ function nextScenario() {
   if (state.index >= state.queue.length) {
     finishRun();
   } else {
+    state.timeLeft = getBaseTimeLeft();
     state.screen = "play";
     render();
+    scrollToTop();
     startTimerIfPanic();
   }
 }
@@ -275,7 +297,7 @@ function renderHome() {
 
       <div class="cta-row">
         <button class="btn btn-primary" data-start="daily" type="button">
-          ▶ Daily Gauntlet #${dailyNum} <span class="btn-sub">5 Crises · 15s Clock</span>
+          ▶ Daily Gauntlet #${dailyNum} <span class="btn-sub" id="daily-clock-sub">${state.panicMode ? "5 Crises · 15s Clock" : "5 Crises · Untimed"}</span>
         </button>
         <button class="btn btn-endless" data-start="endless" type="button">
           ♾️ Sudden Death Endless <span class="btn-sub">1 Mistake = Wiped</span>
@@ -522,7 +544,7 @@ function renderPlay() {
         <span class="pip-row" aria-hidden="true">${renderHudPips()}</span>
       </div>
       <div class="hud-right">
-        ${state.panicMode ? `<span id="panic-clock" class="clock-pill">⏱ ${state.timeLeft}s</span>` : ""}
+        ${state.panicMode ? `<span id="panic-clock" class="clock-pill ${state.timeLeft <= 5 ? "clock-urgent" : ""}">⏱ ${state.timeLeft}s</span>` : ""}
         <div class="stack-pill ${state.stackBtc <= 0.6 ? "stack-hurt" : ""}">
           STACK: <strong>${state.stackBtc.toFixed(2)} BTC</strong>
         </div>
@@ -689,24 +711,25 @@ function openModal(kind) {
   const modal = document.getElementById("modal-overlay");
   const body = document.getElementById("modal-body");
   if (!modal || !body) return;
+  state.lastModalTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
   if (kind === "zap") {
     body.innerHTML = `
-      <h3>⚡ Support DON'T GET REKT</h3>
+      <h3 id="modal-title">⚡ Support DON'T GET REKT</h3>
       <p>100% free, open-source, zero tracking. Scan with any Lightning wallet or copy the npub.cash address below:</p>
       <div class="support-qr-wrap">
         <img src="${esc(SITE_CONFIG.supportQrPath)}" alt="Lightning support QR code" width="210" height="210" />
       </div>
-      <div class="mono-box copy-target">${esc(SITE_CONFIG.lightningAddress)}</div>
+      <div class="mono-box copy-target" title="Click to select">${esc(SITE_CONFIG.lightningAddress)}</div>
       <div class="cta-row">
         <button class="btn btn-primary btn-sm" id="copy-ln" type="button">Copy Lightning Address</button>
         <a class="btn btn-secondary btn-sm" href="lightning:${esc(SITE_CONFIG.lightningAddress)}">Open Wallet</a>
       </div>
-      <div id="ln-copied" class="hint-ok"></div>
+      <div id="ln-copied" class="hint-ok" role="status" aria-live="polite"></div>
     `;
   } else if (kind === "sponsor") {
     body.innerHTML = `
-      <h3>🤝 Sponsor a Self-Custody Level</h3>
+      <h3 id="modal-title">🤝 Sponsor a Self-Custody Level</h3>
       <p>Put your Bitcoin-only hardware wallet, backup tool, or service in front of high-intent self-custody learners—with zero tracking pixels or ad networks.</p>
       <div class="tier-list">
         ${SITE_CONFIG.sponsorTiers
@@ -720,14 +743,22 @@ function openModal(kind) {
         )
         .join("")}
       </div>
-      <p class="muted">Reach out to <strong>${esc(SITE_CONFIG.sponsorEmailOrContact)}</strong> or zap directly to <code>${esc(SITE_CONFIG.lightningAddress)}</code>.</p>
+      <p class="muted">Reach out to <strong>${esc(SITE_CONFIG.sponsorEmailOrContact)}</strong> or zap directly to:</p>
+      <div class="mono-box copy-target" title="Click to select">${esc(SITE_CONFIG.lightningAddress)}</div>
+      <div class="cta-row">
+        <button class="btn btn-primary btn-sm" id="copy-ln" type="button">Copy Lightning Address</button>
+        <a class="btn btn-secondary btn-sm" href="lightning:${esc(SITE_CONFIG.lightningAddress)}">Open Wallet</a>
+      </div>
+      <div id="ln-copied" class="hint-ok" role="status" aria-live="polite"></div>
     `;
   }
 
   modal.hidden = false;
+  document.getElementById("modal-close")?.focus();
   const copyLn = document.getElementById("copy-ln");
   if (copyLn) {
     copyLn.addEventListener("click", async () => {
+      sfx.click();
       try {
         await navigator.clipboard.writeText(SITE_CONFIG.lightningAddress);
         document.getElementById("ln-copied").textContent = "Copied Lightning address!";
@@ -740,7 +771,11 @@ function openModal(kind) {
 
 function closeModal() {
   const modal = document.getElementById("modal-overlay");
-  if (modal) modal.hidden = true;
+  if (modal && !modal.hidden) {
+    modal.hidden = true;
+    state.lastModalTrigger?.focus?.();
+    state.lastModalTrigger = null;
+  }
 }
 
 function render() {
@@ -789,6 +824,8 @@ function bindEvents() {
     togglePanic.addEventListener("change", () => {
       sfx.click();
       state.panicMode = togglePanic.checked;
+      const sub = document.getElementById("daily-clock-sub");
+      if (sub) sub.textContent = state.panicMode ? "5 Crises · 15s Clock" : "5 Crises · Untimed";
     });
   }
 
@@ -839,6 +876,7 @@ function bindEvents() {
     stopTimer();
     state.screen = "home";
     render();
+    scrollToTop();
   });
 
   const copyShare = document.getElementById("copy-share");
@@ -883,6 +921,7 @@ function initChrome() {
       stopTimer();
       state.screen = "home";
       render();
+      scrollToTop();
     });
   }
 
@@ -905,10 +944,16 @@ function initChrome() {
     });
   }
 
-  document.getElementById("btn-zap-top")?.addEventListener("click", () => openModal("zap"));
+  document.getElementById("btn-zap-top")?.addEventListener("click", () => {
+    sfx.click();
+    openModal("zap");
+  });
   document.getElementById("modal-close")?.addEventListener("click", closeModal);
   document.getElementById("modal-overlay")?.addEventListener("click", (e) => {
     if (e.target.id === "modal-overlay") closeModal();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeModal();
   });
 
   if ("serviceWorker" in navigator) {

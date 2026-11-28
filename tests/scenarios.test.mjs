@@ -111,6 +111,41 @@ test("endless & daily share text and rank formatting work cleanly", () => {
   assert.equal(getRank(16, 17, "endless").title, "CYPHERPUNK LEGEND");
 });
 
+test("endless deduplication excludes recent families including zeroconf, and fee/multisig/hw math stays valid", () => {
+  // Recent families including zeroconf should never repeat immediately
+  const recent = ["clipboard", "hardware", "checksum", "fee", "lightning", "poison", "zeroconf"];
+  for (let i = 0; i < 60; i++) {
+    const sc = generateNextEndlessCrisis(recent);
+    assert.equal(recent.includes(sc.family), false, `recent family ${sc.family} should be excluded`);
+  }
+
+  // Fee math sanity: input >= send + fee across 100 generated fee crises
+  const feeGen = PROCEDURAL_GENERATORS.find((fn) => fn.name === "genFeeCrisis");
+  for (let i = 0; i < 100; i++) {
+    const sc = feeGen(() => (i * 0.0097) % 1);
+    const rows = Object.fromEntries(sc.evidence.rows.map((r) => [r.k, r.v]));
+    const input = parseFloat(rows["Input Value"]);
+    const send = parseFloat(rows["Send to Recipient"]);
+    const change = parseFloat(rows["Change Back to You"]);
+    const fee = parseFloat(rows["Miner Fee"]);
+    assert.ok(change >= 0, `negative change in ${sc.id}`);
+    assert.ok(Math.abs(input - (send + change + fee)) < 0.0002, `fee math mismatch: ${input} vs ${send}+${change}+${fee}`);
+  }
+
+  // Hardware evil-change must visibly differ in shortAddr
+  const hwGen = PROCEDURAL_GENERATORS.find((fn) => fn.name === "genHardwareCrisis");
+  for (let i = 0; i < 50; i++) {
+    const sc = hwGen(() => (i * 0.0193) % 1);
+    if (sc.id === "proc-hw-evil-change") {
+      assert.notEqual(
+        sc.evidence.laptopLines[1].v,
+        sc.evidence.deviceLines[1].v,
+        "evil-change shortAddr should visibly differ from laptop change address"
+      );
+    }
+  }
+});
+
 test("zero external CDNs, fonts, or tracking scripts", () => {
   const files = ["index.html", "style.css", "src/app.js", "src/generator.js", "src/scorecard.js"];
   const forbidden = [

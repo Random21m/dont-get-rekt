@@ -151,7 +151,16 @@ function genClipboardCrisis(rng) {
 function genHardwareCrisis(rng) {
   const merchAddr = makeBech32(rng);
   const changeAddr = makeBech32(rng);
-  const attackerAddr = mutateConfusable(rng, changeAddr, 6, changeAddr.length - 2, 3, BECH32_CHARS, CONFUSABLE_BECH32);
+  // Ensure at least 1 mutation lands in the visible last-8 suffix shown by shortAddr()
+  const attackerAddr = mutateConfusable(
+    rng,
+    mutateConfusable(rng, changeAddr, changeAddr.length - 7, changeAddr.length - 2, 1, BECH32_CHARS, CONFUSABLE_BECH32),
+    6,
+    changeAddr.length - 2,
+    2,
+    BECH32_CHARS,
+    CONFUSABLE_BECH32
+  );
   const payAmt = +(0.06 + rng() * 0.28).toFixed(3);
   const changeAmt = +(0.85 + rng() * 0.95).toFixed(3);
   const feeSats = randInt(rng, 10, 35) * 500;
@@ -283,7 +292,7 @@ function genChecksumCrisis(rng) {
 }
 
 function genFeeCrisis(rng) {
-  const inputBtc = +(0.35 + rng() * 0.95).toFixed(4);
+  const inputBtc = +(0.45 + rng() * 0.85).toFixed(4);
   const sendBtc = +(0.01 + rng() * 0.09).toFixed(4);
   const isAttack = rng() < 0.52;
   const attackMode = isAttack ? pick(rng, ["no-change", "fat-fee"]) : "clean";
@@ -298,8 +307,9 @@ function genFeeCrisis(rng) {
     feeRow = `${fee.toFixed(4)} BTC`;
     explain = `No change output was included, turning ${fee.toFixed(4)} BTC into a massive miner fee!`;
   } else if (attackMode === "fat-fee") {
-    const fee = +(sendBtc * pick(rng, [1.5, 2.2, 3.0])).toFixed(4);
-    const chg = Math.max(0, +(inputBtc - sendBtc - fee).toFixed(4));
+    const maxFee = +(inputBtc - sendBtc - 0.02).toFixed(4);
+    const fee = +Math.min(maxFee, +(sendBtc * pick(rng, [1.5, 2.2, 3.0])).toFixed(4)).toFixed(4);
+    const chg = +(inputBtc - sendBtc - fee).toFixed(4);
     changeRow = `${chg.toFixed(4)} BTC`;
     feeRow = `${fee.toFixed(4)} BTC`;
     explain = `The miner fee (${fee.toFixed(4)} BTC) was larger than the actual ${sendBtc.toFixed(4)} BTC payment!`;
@@ -846,8 +856,10 @@ function genBip39FingerprintCrisis(rng) {
 
 function genMultisigQuorumCrisis(rng) {
   const k1 = randChars(rng, HEX_CHARS, 8);
-  const k2 = randChars(rng, HEX_CHARS, 8);
-  const k3 = randChars(rng, HEX_CHARS, 8);
+  let k2 = randChars(rng, HEX_CHARS, 8);
+  while (k2 === k1) k2 = randChars(rng, HEX_CHARS, 8);
+  let k3 = randChars(rng, HEX_CHARS, 8);
+  while (k3 === k1 || k3 === k2) k3 = randChars(rng, HEX_CHARS, 8);
   const isAttack = rng() < 0.52;
   const bugType = isAttack ? pick(rng, ["3-of-3", "dup-key"]) : "clean";
 
@@ -948,22 +960,24 @@ function genRbfReplaceCrisis(rng) {
   };
 }
 
-export const PROCEDURAL_GENERATORS = [
-  genClipboardCrisis,
-  genHardwareCrisis,
-  genChecksumCrisis,
-  genFeeCrisis,
-  genLightningCrisis,
-  genAddressPoisonCrisis,
-  genUtxoCrisis,
-  genPhishOrLegitEmailCrisis,
-  genCashuMintCrisis,
-  genNostrSigningCrisis,
-  genPsbtSighashCrisis,
-  genBip39FingerprintCrisis,
-  genMultisigQuorumCrisis,
-  genRbfReplaceCrisis,
+const GENERATOR_REGISTRY = [
+  { family: "clipboard", fn: genClipboardCrisis },
+  { family: "hardware", fn: genHardwareCrisis },
+  { family: "checksum", fn: genChecksumCrisis },
+  { family: "fee", fn: genFeeCrisis },
+  { family: "lightning", fn: genLightningCrisis },
+  { family: "poison", fn: genAddressPoisonCrisis },
+  { family: "utxo", fn: genUtxoCrisis },
+  { family: "phish", fn: genPhishOrLegitEmailCrisis },
+  { family: "cashu", fn: genCashuMintCrisis },
+  { family: "nostr", fn: genNostrSigningCrisis },
+  { family: "psbt", fn: genPsbtSighashCrisis },
+  { family: "fingerprint", fn: genBip39FingerprintCrisis },
+  { family: "multisig", fn: genMultisigQuorumCrisis },
+  { family: "zeroconf", fn: genRbfReplaceCrisis },
 ];
+
+export const PROCEDURAL_GENERATORS = GENERATOR_REGISTRY.map((g) => g.fn);
 
 export function getDayNumber(date = new Date()) {
   const epoch = Date.UTC(2026, 10, 28);
@@ -994,13 +1008,10 @@ export function generateRun({ mode = "daily", count = 5, date = new Date() } = {
 /** Pure 100% CSPRNG procedural generator for Endless Mode — impossible to memorize */
 export function generateNextEndlessCrisis(recentFamilies = []) {
   const rng = createEntropyRng();
-  const recent = recentFamilies.slice(-7);
-  const candidates = PROCEDURAL_GENERATORS.filter((fn) => {
-    const name = fn.name.toLowerCase();
-    return !recent.some((f) => name.includes(f));
-  });
-  const gen = pick(rng, candidates.length ? candidates : PROCEDURAL_GENERATORS);
-  return gen(rng);
+  const recent = new Set(recentFamilies.slice(-7));
+  const candidates = GENERATOR_REGISTRY.filter((g) => !recent.has(g.family));
+  const chosen = pick(rng, candidates.length ? candidates : GENERATOR_REGISTRY);
+  return chosen.fn(rng);
 }
 
 export function evaluateAction(scenario, action, selectedUtxoIds = []) {

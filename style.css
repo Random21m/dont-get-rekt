@@ -17,6 +17,19 @@
   box-sizing: border-box;
 }
 
+code {
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+}
+
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -30,8 +43,10 @@ body {
 
 .topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   padding: 14px 20px;
   border-bottom: 1px solid var(--border);
   background: rgba(11, 13, 16, 0.85);
@@ -228,7 +243,7 @@ h2 {
 
 .grid-3 {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: 14px;
   margin-top: 16px;
 }
@@ -390,6 +405,8 @@ h2 {
   border-radius: 8px;
   padding: 10px 12px;
   word-break: break-all;
+  overflow-wrap: anywhere;
+  max-width: 100%;
   color: var(--text);
 }
 
@@ -426,11 +443,12 @@ mark.diff-bad {
   text-align: center;
   margin-top: 8px;
   font-family: var(--mono);
+  overflow-wrap: anywhere;
 }
 
 .split-screens {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
   gap: 12px;
 }
 
@@ -460,17 +478,28 @@ mark.diff-bad {
 
 .mock-row {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 10px;
+  align-items: baseline;
+  gap: 4px 10px;
   padding: 6px 0;
   font-size: 0.86rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.04);
 }
 
+.mock-row span {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
 .mock-row code {
   font-family: var(--mono);
   text-align: right;
+  margin-left: auto;
+  min-width: 0;
+  max-width: 100%;
   word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 .row-danger {
@@ -521,8 +550,9 @@ mark.diff-bad {
 
 .utxo-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px 10px;
   padding: 10px 12px;
   background: var(--panel);
   border: 1px solid var(--border);
@@ -569,6 +599,8 @@ mark.diff-bad {
 .utxo-amt {
   font-family: var(--mono);
   font-size: 0.88rem;
+  margin-left: auto;
+  white-space: nowrap;
 }
 
 .inv-list {
@@ -690,6 +722,7 @@ mark.diff-bad {
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 10px;
+  min-width: 0;
 }
 
 .metric span {
@@ -701,7 +734,8 @@ mark.diff-bad {
 
 .metric strong {
   font-family: var(--mono);
-  font-size: 1.05rem;
+  font-size: clamp(0.88rem, 2.8vw, 1.05rem);
+  overflow-wrap: anywhere;
 }
 
 .emoji-grid {
@@ -731,7 +765,8 @@ mark.diff-bad {
 
 .breakdown-row {
   display: grid;
-  grid-template-columns: 24px 1fr auto;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: baseline;
   gap: 8px;
   padding: 6px 0;
   font-size: 0.9rem;
@@ -764,6 +799,11 @@ mark.diff-bad {
   justify-content: space-between;
   gap: 12px;
   text-align: left;
+}
+
+.zap-cta > div {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .zap-cta p {
@@ -816,6 +856,10 @@ mark.diff-bad {
 .modal-card {
   width: 100%;
   max-width: 520px;
+  min-width: 0;
+  max-height: 90vh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -851,8 +895,9 @@ mark.diff-bad {
 
 .tier-top {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 10px;
+  gap: 4px 10px;
   font-family: var(--mono);
   font-size: 0.9rem;
 }
@@ -981,8 +1026,27 @@ mark.diff-bad {
   cursor: pointer;
   font-weight: 600;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px 10px;
+  list-style: none;
+}
+
+.guide-item summary::-webkit-details-marker {
+  display: none;
+}
+
+.guide-item summary::after {
+  content: "▸";
+  margin-left: auto;
+  color: var(--muted);
+  font-family: var(--mono);
+  transition: transform 0.15s ease;
+}
+
+.guide-item[open] summary::after {
+  transform: rotate(90deg);
+  color: var(--orange);
 }
 
 .guide-item p {
@@ -1002,6 +1066,8 @@ mark.diff-bad {
   color: var(--text);
   border: 1px solid #354155;
   flex: 1 1 250px;
+  min-width: 0;
+  max-width: 100%;
   padding: 15px 18px;
 }
 
@@ -1039,7 +1105,83 @@ mark.diff-bad {
   text-align: center;
 }
 
+#modal-body h3 {
+  margin: 0 0 10px;
+  padding: 0 32px;
+}
+
+.copy-target {
+  user-select: all;
+}
+
 #modal-body .tier-item,
 #modal-body .tier-list {
   text-align: left;
+}
+
+@media (max-width: 560px) {
+  .topbar {
+    padding: 10px 12px;
+  }
+
+  .brand {
+    font-size: 0.92rem;
+  }
+
+  .top-actions {
+    gap: 6px;
+  }
+
+  .icon-btn {
+    padding: 5px 8px;
+    font-size: 0.85rem;
+  }
+
+  .container {
+    margin: 16px auto;
+    padding: 0 12px;
+  }
+
+  .panel {
+    padding: 16px;
+  }
+
+  .hero {
+    padding: 24px 16px;
+  }
+
+  .evidence-box {
+    padding: 12px;
+  }
+
+  .modal-card {
+    padding: 18px 14px;
+  }
+
+  .hud {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .summary-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .footer {
+    padding: 14px 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .debrief-bad,
+  .debrief-ok,
+  .clock-urgent {
+    animation: none;
+  }
+
+  .progress-fill,
+  .btn,
+  .guide-item summary::after {
+    transition: none;
+  }
 }
