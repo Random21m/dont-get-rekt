@@ -1,5 +1,5 @@
-import { SITE_CONFIG } from "./config.js";
-import { sfx } from "./audio.js";
+import { SITE_CONFIG } from "./config.js?v=16";
+import { sfx } from "./audio.js?v=16";
 import {
   STARTING_STACK_BTC,
   FIELD_GUIDE_TOPICS,
@@ -55,6 +55,11 @@ function syncChaosUi() {
   }
   const homeChk = document.getElementById("toggle-chaos");
   if (homeChk) homeChk.checked = sfx.chaosEnabled;
+  const muteBtn = document.getElementById("btn-mute");
+  if (muteBtn) {
+    muteBtn.textContent = sfx.muted ? "🔇" : "🔊";
+    muteBtn.setAttribute("aria-label", sfx.muted ? "Unmute sound" : "Mute sound");
+  }
 }
 
 function startTimerIfPanic() {
@@ -1009,6 +1014,10 @@ function bindEvents() {
 }
 
 function initChrome() {
+  const unlockOnce = () => sfx.unlock();
+  document.addEventListener("pointerdown", unlockOnce, { once: true, passive: true });
+  document.addEventListener("keydown", unlockOnce, { once: true, passive: true });
+
   const homeBtn = document.getElementById("nav-home");
   if (homeBtn) {
     homeBtn.addEventListener("click", () => {
