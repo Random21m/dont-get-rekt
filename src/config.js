@@ -16,15 +16,29 @@ export const SITE_CONFIG = {
   supportQrPath: "./support-qr.svg",
   sponsorEmailOrContact: "@Random21m on X / Nostr",
 
-  // Active top/footer sponsor slot (set enabled: true when a sponsor is active)
-  sponsor: {
-    enabled: true,
-    label: "FOUNDING SPONSOR · FOSS",
-    name: "SeedSigner",
-    pitch: "Build your own air-gapped, stateless DIY Bitcoin signing device — 100% open-source.",
-    ctaText: "Visit SeedSigner →",
-    url: "https://seedsigner.com/",
-    footnote: "Launch slot gifted to SeedSigner FOSS.",
+  // Active sponsors (multiple sponsors can run at the same time!)
+  // - Set banner: false if a sponsor should ONLY appear on matching debrief cards
+  // - Optional debriefCategories (e.g. ["HARDWARE SIGNING", "MULTISIG"]) or
+  //   debriefRemedyKeys (e.g. ["steelBackup"]) also features the sponsor on matching debrief cards
+  sponsors: [
+    {
+      enabled: true,
+      label: "FOUNDING SPONSOR · FOSS",
+      name: "SeedSigner",
+      pitch: "Build your own air-gapped, stateless DIY Bitcoin signing device — 100% open-source.",
+      ctaText: "Visit SeedSigner →",
+      url: "https://seedsigner.com/",
+    },
+  ],
+
+  // Micro-caption shown under active sponsor banners (leave empty to auto-generate)
+  sponsorMetaNote: "Founding slot gifted to SeedSigner FOSS · Additional sponsor slots open.",
+
+  // Fallback banner shown only if zero sponsors in `sponsors` are enabled
+  sponsorFallback: {
+    label: "OPEN SPONSOR SLOT",
+    pitch: "Reach high-intent self-custody Bitcoiners right when they're learning hardware & backup security.",
+    ctaText: "Sponsor a Level →",
   },
 
   // Pricing guide shown inside the "Sponsor This Game" modal (edit anytime)

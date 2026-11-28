@@ -262,29 +262,68 @@ function nextScenario() {
   }
 }
 
+function getActiveSponsors() {
+  const list = Array.isArray(SITE_CONFIG.sponsors)
+    ? SITE_CONFIG.sponsors
+    : SITE_CONFIG.sponsor
+      ? [SITE_CONFIG.sponsor]
+      : [];
+  return list.filter((s) => s && s.enabled !== false);
+}
+
+function renderSponsorItem(sp, extraClass = "") {
+  return `
+    <a class="sponsor-bar sponsor-bar-active ${extraClass}" href="${esc(sp.url)}" target="_blank" rel="noopener noreferrer">
+      <span class="sponsor-pill">${esc(sp.label || "SPONSOR")}</span>
+      <span class="sponsor-text"><strong>${esc(sp.name)}</strong> — ${esc(sp.pitch)}</span>
+      <span class="sponsor-cta">${esc(sp.ctaText || "Learn More →")}</span>
+    </a>
+  `;
+}
+
 function renderSponsorBar() {
-  const sp = SITE_CONFIG.sponsor;
-  if (sp.enabled) {
+  const active = getActiveSponsors().filter((s) => s.banner !== false);
+  if (active.length > 0) {
+    const note =
+      SITE_CONFIG.sponsorMetaNote ||
+      "Bitcoin-only sponsors · Zero tracking pixels.";
     return `
       <div class="sponsor-wrap">
-        <a class="sponsor-bar sponsor-bar-active" href="${esc(sp.url)}" target="_blank" rel="noopener noreferrer">
-          <span class="sponsor-pill">${esc(sp.label)}</span>
-          <span class="sponsor-text"><strong>${esc(sp.name)}</strong> — ${esc(sp.pitch)}</span>
-          <span class="sponsor-cta">${esc(sp.ctaText)}</span>
-        </a>
+        <div class="sponsor-list">
+          ${active.map((sp) => renderSponsorItem(sp)).join("")}
+        </div>
         <div class="sponsor-meta">
-          <span>${esc(sp.footnote || "Featured Bitcoin-only sponsor.")}</span>
-          <button class="link-btn" data-open-modal="sponsor" type="button">Book next month's slot →</button>
+          <span>${esc(note)}</span>
+          <button class="link-btn" data-open-modal="sponsor" type="button">Claim an open sponsor slot →</button>
         </div>
       </div>
     `;
   }
+  const fb = SITE_CONFIG.sponsorFallback || {
+    label: "OPEN SPONSOR SLOT",
+    pitch: "Reach high-intent self-custody Bitcoiners right when they're learning hardware & backup security.",
+    ctaText: "Sponsor a Level →",
+  };
   return `
     <button class="sponsor-bar sponsor-bar-btn" data-open-modal="sponsor" type="button">
-      <span class="sponsor-pill">${esc(sp.label)}</span>
-      <span class="sponsor-text">${esc(sp.pitch)}</span>
-      <span class="sponsor-cta">${esc(sp.ctaText)}</span>
+      <span class="sponsor-pill">${esc(fb.label)}</span>
+      <span class="sponsor-text">${esc(fb.pitch)}</span>
+      <span class="sponsor-cta">${esc(fb.ctaText)}</span>
     </button>
+  `;
+}
+
+function renderDebriefSponsors(scenario) {
+  const matches = getActiveSponsors().filter((sp) => {
+    const catMatch = Array.isArray(sp.debriefCategories) && sp.debriefCategories.includes(scenario.category);
+    const remMatch = Array.isArray(sp.debriefRemedyKeys) && sp.debriefRemedyKeys.includes(scenario.remedyKey);
+    return catMatch || remMatch;
+  });
+  if (matches.length === 0) return "";
+  return `
+    <div class="sponsor-list sponsor-debrief">
+      ${matches.map((sp) => renderSponsorItem(sp)).join("")}
+    </div>
   `;
 }
 
@@ -626,6 +665,8 @@ function renderDebrief() {
       : ""
     }
 
+      ${renderDebriefSponsors(out.scenario)}
+
       <div class="action-row">
         <button class="btn btn-primary" id="next-btn" type="button">
           ${endlessDead || isLastFixed ? "View Final Report Card →" : "Next Crisis →"}
@@ -765,11 +806,11 @@ function openModal(kind) {
       <div id="ln-copied" class="hint-ok" role="status" aria-live="polite"></div>
     `;
   } else if (kind === "sponsor") {
-    const sp = SITE_CONFIG.sponsor;
+    const activeNames = getActiveSponsors().map((s) => s.name).filter(Boolean);
     body.innerHTML = `
       <h3 id="modal-title">🤝 Sponsor a Self-Custody Level</h3>
       <p>Put your Bitcoin-only hardware wallet, backup tool, or service in front of high-intent self-custody learners—with zero tracking pixels or ad networks.</p>
-      ${sp.enabled && sp.footnote ? `<p class="muted"><strong>Current slot:</strong> ${esc(sp.footnote)} Next month's slots are open below.</p>` : ""}
+      ${activeNames.length ? `<p class="muted"><strong>Currently featured:</strong> ${esc(activeNames.join(", "))}. Additional slots are open now—multiple sponsors can run at the same time.</p>` : ""}
       <div class="tier-list">
         ${SITE_CONFIG.sponsorTiers
         .map(

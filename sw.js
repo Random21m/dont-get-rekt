@@ -1,4 +1,4 @@
-const CACHE = "dont-get-rekt-v14";
+const CACHE = "dont-get-rekt-v15";
 const ASSETS = [
   "./",
   "./index.html",

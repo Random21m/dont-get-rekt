@@ -272,7 +272,17 @@ h2 {
   margin-top: 16px;
 }
 
-.sponsor-wrap .sponsor-bar {
+.sponsor-list {
+  display: grid;
+  gap: 10px;
+}
+
+.sponsor-debrief {
+  margin-top: 12px;
+}
+
+.sponsor-wrap .sponsor-bar,
+.sponsor-list .sponsor-bar {
   margin-top: 0;
 }
 
