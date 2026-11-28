@@ -115,23 +115,9 @@ function esc(str) {
     .replace(/"/g, "&quot;");
 }
 
-function renderDiffPair(a, b, highlight) {
-  if (!highlight) return { leftHtml: esc(a), rightHtml: esc(b) };
-  let leftHtml = "";
-  let rightHtml = "";
-  const len = Math.max(a.length, b.length);
-  for (let i = 0; i < len; i++) {
-    const ca = a[i] || "";
-    const cb = b[i] || "";
-    if (ca !== cb) {
-      leftHtml += `<mark class="diff-bad">${esc(ca)}</mark>`;
-      rightHtml += `<mark class="diff-bad">${esc(cb)}</mark>`;
-    } else {
-      leftHtml += esc(ca);
-      rightHtml += esc(cb);
-    }
-  }
-  return { leftHtml, rightHtml };
+function formatChunked(str, grouped) {
+  if (!grouped) return esc(str);
+  return esc(str).replace(/(.{4})/g, "$1 ").trim();
 }
 
 function resetScenarioInteraction() {
@@ -184,7 +170,7 @@ function handleAction(actionId) {
   const action = scenario.actions.find((a) => a.id === actionId);
   if (!action) return;
 
-  if (action.correct === "utxo-check" && state.selectedUtxos.size === 0) {
+  if (action.correct === "utxo-dynamic" && state.selectedUtxos.size === 0) {
     const notice = document.getElementById("utxo-warning");
     if (notice) notice.textContent = "Select at least one UTXO first.";
     sfx.click();
@@ -340,7 +326,8 @@ function renderEvidence(scenario) {
   const ev = scenario.evidence;
 
   if (ev.type === "compare") {
-    const { leftHtml, rightHtml } = renderDiffPair(ev.leftValue, ev.rightValue, state.diffRevealed);
+    const leftHtml = formatChunked(ev.leftValue, state.diffRevealed);
+    const rightHtml = formatChunked(ev.rightValue, state.diffRevealed);
     return `
       <div class="evidence-box">
         <div class="code-field">
@@ -353,7 +340,7 @@ function renderEvidence(scenario) {
         </div>
         <div class="evidence-tools">
           <button class="btn-tiny" id="toggle-diff" type="button">
-            ${state.diffRevealed ? "Hide Diff Magnifier" : "🔍 Highlight Differences"}
+            ${state.diffRevealed ? "Continuous String" : "⌗ Group by 4 Chars"}
           </button>
           <span class="hint">${esc(ev.hint)}</span>
         </div>

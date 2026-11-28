@@ -32,21 +32,27 @@ test("daily gauntlet is deterministic per UTC day and distinct across days", () 
   );
 });
 
-test("CSPRNG procedural stress test: all 14 generators + 250 endless runs produce unique entropy, Attack & Legit, and valid remedies", () => {
+test("CSPRNG procedural stress test: all 14 generators + 300 endless runs have ~50/50 split, zero spoilers, and unique entropy", () => {
   assert.equal(PROCEDURAL_GENERATORS.length, 14);
   let attackCount = 0;
   let legitCount = 0;
   const seenCompareValues = new Set();
   const seenFamilies = new Set();
   const firstActionIds = new Set();
+  const forbiddenSpoilers = [/SUSPECT DUST/i, /DUPLICATE of/i, /\(EXTERNAL\)/, /HIDDEN \d/];
 
-  for (let i = 0; i < 250; i++) {
+  for (let i = 0; i < 300; i++) {
     const sc = generateNextEndlessCrisis([]);
     assert.ok(sc.title && sc.brief && sc.evidence);
     assert.ok(sc.stakeBtc > 0 && sc.stakeBtc <= STARTING_STACK_BTC);
     assert.ok(SITE_CONFIG.remedies[sc.remedyKey], `missing remedyKey: ${sc.remedyKey}`);
 
-    const hasWin = sc.actions.some((a) => a.correct === true || a.correct === "utxo-check");
+    const evText = JSON.stringify(sc.evidence);
+    for (const rx of forbiddenSpoilers) {
+      assert.equal(rx.test(evText), false, `Found spoiler ${rx} in ${sc.id}`);
+    }
+
+    const hasWin = sc.actions.some((a) => a.correct === true || a.correct === "utxo-dynamic");
     assert.ok(hasWin, `no winning path for ${sc.id}`);
 
     seenFamilies.add(sc.family);
@@ -61,22 +67,27 @@ test("CSPRNG procedural stress test: all 14 generators + 250 endless runs produc
     }
   }
 
-  assert.ok(seenFamilies.size >= 18, `expected wide variety of families, got ${seenFamilies.size}`);
-  assert.ok(attackCount > 50, `expected many attacks, got ${attackCount}`);
-  assert.ok(legitCount > 30, `expected legit transactions too, got ${legitCount}`);
-  assert.ok(seenCompareValues.size > 25, "expected fresh CSPRNG addresses/hashes");
-  assert.equal(firstActionIds.size, 2, "expected shuffled button order (both win-first and lose-first)");
+  assert.equal(seenFamilies.size, 14, `expected all 14 families, got ${seenFamilies.size}`);
+  assert.ok(attackCount > 90 && legitCount > 80, `expected balanced Attack/Legit split, got ${attackCount}/${legitCount}`);
+  assert.ok(seenCompareValues.size > 40, "expected fresh CSPRNG addresses/hashes");
+  assert.equal(firstActionIds.size, 2, "expected shuffled button order");
 });
 
-test("procedural UTXO coin-control only passes when KYC UTXO alone is spent", () => {
+test("dynamic UTXO coin-control enforces target coverage and rejects dust or private merge", () => {
   const utxoGen = PROCEDURAL_GENERATORS.find((fn) => fn.name === "genUtxoCrisis");
-  const sc = utxoGen(() => 0.42);
-  const act = sc.actions[0];
+  // Force 2-coin requirement (rng < 0.45)
+  const sc2 = utxoGen(() => 0.2);
+  const act2 = sc2.actions[0];
+  assert.equal(evaluateAction(sc2, act2, ["k1"]).survived, false, "single coin shouldn't cover 2-coin target");
+  assert.equal(evaluateAction(sc2, act2, ["k1", "k2"]).survived, true);
+  assert.equal(evaluateAction(sc2, act2, ["k1", "k2", "dust"]).survived, false);
+  assert.equal(evaluateAction(sc2, act2, ["priv"]).survived, false);
 
-  assert.equal(evaluateAction(sc, act, ["u1"]).survived, true);
-  assert.equal(evaluateAction(sc, act, ["u1", "u3"]).survived, false);
-  assert.equal(evaluateAction(sc, act, ["u1", "u2"]).survived, false);
-  assert.equal(evaluateAction(sc, act, ["u2"]).survived, false);
+  // Force 1-coin requirement (rng >= 0.45)
+  const sc1 = utxoGen(() => 0.7);
+  const act1 = sc1.actions[0];
+  assert.equal(evaluateAction(sc1, act1, ["k1"]).survived, true);
+  assert.equal(evaluateAction(sc1, act1, ["k1", "dust"]).survived, false);
 });
 
 test("endless & daily share text and rank formatting work cleanly", () => {
