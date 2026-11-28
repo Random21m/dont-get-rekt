@@ -12,7 +12,8 @@ export const SITE_CONFIG = {
   githubUrl: "https://github.com/Random21m/dont-get-rekt",
 
   // Direct Value-4-Value Lightning address & contact
-  lightningAddress: "keywest@strike.me",
+  lightningAddress: "npub1vj8zjhnmkhekv93e2xmrz7kfwuxq25vrzw53u4dqhwd2lp5smvks3mwu2n@npub.cash",
+  supportQrPath: "./support-qr.svg",
   sponsorEmailOrContact: "@Random21m on X / Nostr",
 
   // Active top/footer sponsor slot (set enabled: true when a sponsor pays)

@@ -1022,3 +1022,24 @@ mark.diff-bad {
   color: #ff8e96;
   background: rgba(255, 77, 90, 0.14);
 }
+
+.support-qr-wrap {
+  display: inline-block;
+  margin: 10px auto 14px;
+  padding: 12px;
+  background: #ffffff;
+  border-radius: 12px;
+}
+
+.support-qr-wrap img {
+  display: block;
+}
+
+#modal-body {
+  text-align: center;
+}
+
+#modal-body .tier-item,
+#modal-body .tier-list {
+  text-align: left;
+}

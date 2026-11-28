@@ -296,19 +296,18 @@ function renderHome() {
         </label>
       </div>
 
-      ${
-        stats.runs
-          ? `<div class="stats-strip">
+      ${stats.runs
+      ? `<div class="stats-strip">
                <span>Runs: <strong>${stats.runs}</strong></span>
                <span>Daily Streak: <strong>${stats.dailyStreak || 0}</strong></span>
                <span>Best Endless: <strong>${stats.bestEndless || 0} survived</strong></span>
              </div>`
-          : `<div class="stats-strip">
+      : `<div class="stats-strip">
                <span>CSPRNG Entropy</span>
                <span>Attack OR Legit</span>
                <span>Zero Real Keys</span>
              </div>`
-      }
+    }
     </section>
 
     <section class="grid-3">
@@ -336,13 +335,13 @@ function renderHome() {
       </p>
       <div class="guide-grid">
         ${FIELD_GUIDE_TOPICS.map(
-          (t) => `
+      (t) => `
             <details class="guide-item">
               <summary><span class="cat-badge">${esc(t.category)}</span> ${esc(t.title)}</summary>
               <p>${esc(t.brief)}</p>
             </details>
           `
-        ).join("")}
+    ).join("")}
       </div>
     </section>
   `;
@@ -381,24 +380,23 @@ function renderEvidence(scenario) {
           <div class="screen-mock laptop-mock">
             <div class="mock-bar">${esc(ev.laptopTitle)}</div>
             ${ev.laptopLines
-              .map((l) => `<div class="mock-row"><span>${esc(l.k)}</span><code>${esc(l.v)}</code></div>`)
-              .join("")}
+        .map((l) => `<div class="mock-row"><span>${esc(l.k)}</span><code>${esc(l.v)}</code></div>`)
+        .join("")}
           </div>
 
           <div class="screen-mock hw-mock ${state.hardwareInspected ? "hw-lit" : ""}">
             <div class="mock-bar">${esc(ev.deviceTitle)}</div>
-            ${
-              state.hardwareInspected
-                ? ev.deviceLines
-                    .map((l) => `<div class="mock-row"><span>${esc(l.k)}</span><code>${esc(l.v)}</code></div>`)
-                    .join("")
-                : `<div class="hw-locked">
+            ${state.hardwareInspected
+        ? ev.deviceLines
+          .map((l) => `<div class="mock-row"><span>${esc(l.k)}</span><code>${esc(l.v)}</code></div>`)
+          .join("")
+        : `<div class="hw-locked">
                      <p>Device waiting for verification...</p>
                      <button class="btn btn-secondary" id="inspect-hw" type="button">
                        📟 Look at Hardware Signer Screen
                      </button>
                    </div>`
-            }
+      }
           </div>
         </div>
       </div>
@@ -427,9 +425,9 @@ function renderEvidence(scenario) {
         <div class="field-label">INVOICE AMOUNT: <strong>${ev.targetBtc.toFixed(4)} BTC</strong> · SELECTED: <strong>${selectedTotal.toFixed(8)} BTC</strong></div>
         <div class="utxo-list">
           ${ev.utxos
-            .map((u) => {
-              const checked = state.selectedUtxos.has(u.id);
-              return `
+        .map((u) => {
+          const checked = state.selectedUtxos.has(u.id);
+          return `
                 <label class="utxo-row ${checked ? "utxo-selected" : ""}">
                   <input type="checkbox" data-utxo="${esc(u.id)}" ${checked ? "checked" : ""} />
                   <span class="utxo-main">
@@ -439,8 +437,8 @@ function renderEvidence(scenario) {
                   <code class="utxo-amt">${u.amountBtc.toFixed(8)} BTC</code>
                 </label>
               `;
-            })
-            .join("")}
+        })
+        .join("")}
         </div>
         <div id="utxo-warning" class="hint-warn"></div>
       </div>
@@ -452,8 +450,8 @@ function renderEvidence(scenario) {
       <div class="evidence-box">
         <div class="mock-bar">INSPECTION SUMMARY</div>
         ${ev.rows
-          .map((r) => `<div class="mock-row"><span>${esc(r.k)}</span><code>${esc(r.v)}</code></div>`)
-          .join("")}
+        .map((r) => `<div class="mock-row"><span>${esc(r.k)}</span><code>${esc(r.v)}</code></div>`)
+        .join("")}
       </div>
     `;
   }
@@ -514,13 +512,12 @@ function renderPlay() {
   return `
     <div class="hud">
       <div class="hud-left">
-        <span class="hud-label">${
-          state.mode === "daily"
-            ? `DAILY #${state.dayNum}`
-            : isEndless
-              ? `ENDLESS · ROUND ${state.index + 1}`
-              : "12-CRISIS DRILL"
-        }</span>
+        <span class="hud-label">${state.mode === "daily"
+      ? `DAILY #${state.dayNum}`
+      : isEndless
+        ? `ENDLESS · ROUND ${state.index + 1}`
+        : "12-CRISIS DRILL"
+    }</span>
         <strong>${isEndless ? `${survivedSoFar} survived` : `${state.index + 1} / ${state.queue.length}`}</strong>
         <span class="pip-row" aria-hidden="true">${renderHudPips()}</span>
       </div>
@@ -545,14 +542,14 @@ function renderPlay() {
 
       <div class="action-row">
         ${scenario.actions
-          .map(
-            (a) => `
+      .map(
+        (a) => `
               <button class="btn btn-choice" data-action="${esc(a.id)}" type="button">
                 ${esc(a.label)}
               </button>
             `
-          )
-          .join("")}
+      )
+      .join("")}
       </div>
     </section>
   `;
@@ -577,15 +574,13 @@ function renderDebrief() {
     </div>
 
     <section class="panel debrief-card ${out.survived ? "debrief-ok" : "debrief-bad"}">
-      <div class="outcome-pill">${
-        out.survived ? "✓ RIGHT CALL — STACK INTACT" : `✗ LOST ${out.lostBtc.toFixed(2)} BTC`
-      }</div>
+      <div class="outcome-pill">${out.survived ? "✓ RIGHT CALL — STACK INTACT" : `✗ LOST ${out.lostBtc.toFixed(2)} BTC`
+    }</div>
       <h2>${esc(out.title)}</h2>
       <p class="brief">${esc(out.text)}</p>
 
-      ${
-        remedy
-          ? `<div class="remedy-box">
+      ${remedy
+      ? `<div class="remedy-box">
                <div class="remedy-head">
                  <span class="remedy-badge">${esc(remedy.badge)}</span>
                  <span>REAL-WORLD FIX</span>
@@ -600,20 +595,19 @@ function renderDebrief() {
                  </a>
                </div>
              </div>`
-          : ""
-      }
+      : ""
+    }
 
       <div class="action-row">
         <button class="btn btn-primary" id="next-btn" type="button">
           ${endlessDead || isLastFixed ? "View Final Report Card →" : "Next Crisis →"}
         </button>
-        ${
-          isEndless && !endlessDead
-            ? `<button class="btn btn-secondary" id="cashout-btn" type="button">
+        ${isEndless && !endlessDead
+      ? `<button class="btn btn-secondary" id="cashout-btn" type="button">
                  🏁 Cash Out & Save Scorecard
                </button>`
-            : ""
-        }
+      : ""
+    }
       </div>
     </section>
   `;
@@ -635,13 +629,12 @@ function renderSummary() {
 
   return `
     <section class="panel summary-card">
-      <div class="eyebrow">${
-        state.mode === "daily"
-          ? `DAILY GAUNTLET #${state.dayNum} COMPLETE`
-          : state.mode === "endless"
-            ? "ENDLESS SURVIVAL COMPLETE"
-            : "12-CRISIS DRILL COMPLETE"
-      }</div>
+      <div class="eyebrow">${state.mode === "daily"
+      ? `DAILY GAUNTLET #${state.dayNum} COMPLETE`
+      : state.mode === "endless"
+        ? "ENDLESS SURVIVAL COMPLETE"
+        : "12-CRISIS DRILL COMPLETE"
+    }</div>
       <h2 class="rank-title" style="color:${rank.color}">${esc(rank.title)}</h2>
       <div class="summary-metrics">
         <div class="metric"><span>SURVIVED</span><strong>${survived} / ${total}</strong></div>
@@ -664,16 +657,16 @@ function renderSummary() {
 
       <div class="breakdown-list">
         ${state.results
-          .map(
-            (r, idx) => `
+      .map(
+        (r, idx) => `
               <div class="breakdown-row">
                 <span class="${r.survived ? "txt-ok" : "txt-bad"}">${r.survived ? "✓" : "✗"}</span>
                 <span>#${idx + 1} ${esc(r.scenario.title)}</span>
                 <span class="muted">${r.survived ? "Defended" : `-${r.lostBtc.toFixed(2)} BTC`}</span>
               </div>
             `
-          )
-          .join("")}
+      )
+      .join("")}
       </div>
 
       <div class="zap-cta">
@@ -700,7 +693,10 @@ function openModal(kind) {
   if (kind === "zap") {
     body.innerHTML = `
       <h3>⚡ Support DON'T GET REKT</h3>
-      <p>100% free, open-source, zero tracking. If this sharpened your self-custody instincts, zap any amount via Lightning:</p>
+      <p>100% free, open-source, zero tracking. Scan with any Lightning wallet or copy the npub.cash address below:</p>
+      <div class="support-qr-wrap">
+        <img src="${esc(SITE_CONFIG.supportQrPath)}" alt="Lightning support QR code" width="210" height="210" />
+      </div>
       <div class="mono-box copy-target">${esc(SITE_CONFIG.lightningAddress)}</div>
       <div class="cta-row">
         <button class="btn btn-primary btn-sm" id="copy-ln" type="button">Copy Lightning Address</button>
@@ -714,15 +710,15 @@ function openModal(kind) {
       <p>Put your Bitcoin-only hardware wallet, backup tool, or service in front of high-intent self-custody learners—with zero tracking pixels or ad networks.</p>
       <div class="tier-list">
         ${SITE_CONFIG.sponsorTiers
-          .map(
-            (t) => `
+        .map(
+          (t) => `
               <div class="tier-item">
                 <div class="tier-top"><strong>${esc(t.name)}</strong><span class="accent-orange">${esc(t.price)}</span></div>
                 <p>${esc(t.perks)}</p>
               </div>
             `
-          )
-          .join("")}
+        )
+        .join("")}
       </div>
       <p class="muted">Reach out to <strong>${esc(SITE_CONFIG.sponsorEmailOrContact)}</strong> or zap directly to <code>${esc(SITE_CONFIG.lightningAddress)}</code>.</p>
     `;
@@ -916,7 +912,7 @@ function initChrome() {
   });
 
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
+    navigator.serviceWorker.register("./sw.js").catch(() => { });
   }
 }
 

@@ -1,4 +1,4 @@
-const CACHE = "dont-get-rekt-v7";
+const CACHE = "dont-get-rekt-v8";
 const ASSETS = [
   "./",
   "./index.html",
@@ -6,6 +6,7 @@ const ASSETS = [
   "./icon.svg",
   "./icon-192.png",
   "./icon-512.png",
+  "./support-qr.svg",
   "./manifest.webmanifest",
   "./src/config.js",
   "./src/audio.js",

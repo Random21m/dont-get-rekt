@@ -29,6 +29,16 @@ node --test tests/scenarios.test.mjs
 
 Edit [src/config.js](src/config.js) to update the Lightning address, sponsor banner, or debrief tool links.
 
+## Support
+
+DON'T GET REKT is free and stays free. If it sharpened your self-custody instincts, you can send a tip over Lightning:
+
+<img src="support-qr.svg" alt="QR code for the Lightning address below" width="220">
+
+`npub1vj8zjhnmkhekv93e2xmrz7kfwuxq25vrzw53u4dqhwd2lp5smvks3mwu2n@npub.cash`
+
+*(An npub.cash Lightning address: scan the QR code or paste the address into any Lightning wallet.)*
+
 ## License
 
 MIT
