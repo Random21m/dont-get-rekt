@@ -97,8 +97,8 @@ export function renderScorecardCanvas(canvas, { mode, dayNum, results, finalStac
   );
 
   // Result tiles
-  const tileSize = 64;
-  const gap = 16;
+  const tileSize = results.length > 8 ? 50 : 64;
+  const gap = results.length > 8 ? 12 : 16;
   results.forEach((r, i) => {
     const x = 64 + i * (tileSize + gap);
     const y = 324;
@@ -109,23 +109,22 @@ export function renderScorecardCanvas(canvas, { mode, dayNum, results, finalStac
     ctx.strokeRect(x, y, tileSize, tileSize);
 
     ctx.fillStyle = r.survived ? "#38d996" : "#ff4d5a";
-    ctx.font = "bold 34px monospace";
-    ctx.fillText(r.survived ? "✓" : "✗", x + 20, y + 44);
+    ctx.font = `bold ${results.length > 8 ? 28 : 34}px monospace`;
+    ctx.fillText(r.survived ? "✓" : "✗", x + (results.length > 8 ? 15 : 20), y + (results.length > 8 ? 36 : 44));
   });
 
-  // Scenario summary lines (up to 4)
-  ctx.font = "20px monospace";
-  const highlights = results.slice(0, 4);
-  highlights.forEach((r, idx) => {
+  // Scenario summary lines (up to 10 in two columns)
+  ctx.font = "19px monospace";
+  results.slice(0, 5).forEach((r, idx) => {
     ctx.fillStyle = r.survived ? "#38d996" : "#ff4d5a";
     const status = r.survived ? "[OK]  " : "[REKT]";
-    ctx.fillText(`${status} ${r.scenario.title}`, 64, 444 + idx * 30);
+    ctx.fillText(`${status} ${r.scenario.title}`, 64, 428 + idx * 27);
   });
-  if (results.length > 4) {
-    results.slice(4, 8).forEach((r, idx) => {
+  if (results.length > 5) {
+    results.slice(5, 10).forEach((r, idx) => {
       ctx.fillStyle = r.survived ? "#38d996" : "#ff4d5a";
       const status = r.survived ? "[OK]  " : "[REKT]";
-      ctx.fillText(`${status} ${r.scenario.title}`, 620, 444 + idx * 30);
+      ctx.fillText(`${status} ${r.scenario.title}`, 610, 428 + idx * 27);
     });
   }
 

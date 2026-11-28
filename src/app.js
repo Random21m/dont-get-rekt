@@ -14,6 +14,9 @@ const STORAGE_KEY = "dont_get_rekt_stats_v1";
 const state = {
   screen: "home", // home | play | debrief | summary
   mode: "daily", // daily | campaign
+  panicMode: false,
+  timeLeft: 20,
+  timerId: null,
   dayNum: getDayNumber(),
   queue: [],
   index: 0,
@@ -24,6 +27,49 @@ const state = {
   diffRevealed: false,
   selectedUtxos: new Set(),
 };
+
+function stopTimer() {
+  if (state.timerId) {
+    clearInterval(state.timerId);
+    state.timerId = null;
+  }
+}
+
+function startTimerIfPanic() {
+  stopTimer();
+  if (!state.panicMode || state.screen !== "play") return;
+  state.timeLeft = 20;
+  state.timerId = setInterval(() => {
+    state.timeLeft -= 1;
+    const el = document.getElementById("panic-clock");
+    if (el) {
+      el.textContent = `⏱ ${state.timeLeft}s`;
+      if (state.timeLeft <= 5) el.classList.add("clock-urgent");
+    }
+    if (state.timeLeft <= 0) {
+      stopTimer();
+      handleTimeout();
+    }
+  }, 1000);
+}
+
+function handleTimeout() {
+  const scenario = state.queue[state.index];
+  if (!scenario || state.screen !== "play") return;
+  state.stackBtc = Math.max(0, +(state.stackBtc - scenario.stakeBtc).toFixed(8));
+  const outcome = {
+    survived: false,
+    title: "REKT — FROZE UNDER PRESSURE",
+    text: `You ran out of time in Panic Mode and failed to act cleanly on "${scenario.title}". Practice calmly first, then come back to beat the 20-second clock!`,
+    lostBtc: scenario.stakeBtc,
+    scenario,
+  };
+  state.lastOutcome = outcome;
+  state.results.push({ scenario, survived: false, lostBtc: scenario.stakeBtc });
+  sfx.rekt();
+  state.screen = "debrief";
+  render();
+}
 
 function loadStats() {
   try {
@@ -86,6 +132,7 @@ function renderDiffPair(a, b, highlight) {
 
 function startRun(mode) {
   sfx.click();
+  stopTimer();
   state.mode = mode;
   state.index = 0;
   state.stackBtc = STARTING_STACK_BTC;
@@ -102,6 +149,7 @@ function startRun(mode) {
   }
   state.screen = "play";
   render();
+  startTimerIfPanic();
 }
 
 function resetScenarioInteraction() {
@@ -122,6 +170,7 @@ function handleAction(actionId) {
     return;
   }
 
+  stopTimer();
   const outcome = evaluateAction(scenario, action, [...state.selectedUtxos]);
   state.stackBtc = Math.max(0, +(state.stackBtc - outcome.lostBtc).toFixed(8));
   state.lastOutcome = { ...outcome, scenario };
@@ -136,6 +185,7 @@ function handleAction(actionId) {
 
 function nextScenario() {
   sfx.click();
+  stopTimer();
   state.index += 1;
   resetScenarioInteraction();
   if (state.index >= state.queue.length) {
@@ -147,6 +197,7 @@ function nextScenario() {
     state.screen = "play";
   }
   render();
+  startTimerIfPanic();
 }
 
 function renderSponsorBar() {
@@ -190,6 +241,11 @@ function renderHome() {
         </button>
       </div>
 
+      <label class="panic-toggle">
+        <input type="checkbox" id="toggle-panic" ${state.panicMode ? "checked" : ""} />
+        <span>⚡ <strong>Panic Mode</strong> (20-second countdown per crisis)</span>
+      </label>
+
       ${
         stats.runs
           ? `<div class="stats-strip">
@@ -221,6 +277,25 @@ function renderHome() {
     </section>
 
     ${renderSponsorBar()}
+
+    <section class="panel guide-section" aria-label="Bitcoin Self-Custody Field Guide">
+      <div class="eyebrow">FREE SELF-CUSTODY FIELD GUIDE</div>
+      <h2>How Normal People Lose Bitcoin — And How To Stay Safe</h2>
+      <p class="muted">
+        Every attack inside <strong>DON'T GET REKT</strong> is based on real incidents that cost Bitcoiners their savings.
+        Play above to build muscle memory, or review the checklist below:
+      </p>
+      <div class="guide-grid">
+        ${SCENARIOS.map(
+          (sc) => `
+            <details class="guide-item">
+              <summary><span class="cat-badge">${esc(sc.category)}</span> ${esc(sc.title)}</summary>
+              <p>${esc(sc.brief)}</p>
+            </details>
+          `
+        ).join("")}
+      </div>
+    </section>
   `;
 }
 
@@ -364,17 +439,35 @@ function renderEvidence(scenario) {
   return "";
 }
 
+function renderHudPips() {
+  return state.queue
+    .map((_, i) => {
+      if (i < state.results.length) {
+        return `<span class="pip ${state.results[i].survived ? "pip-ok" : "pip-bad"}"></span>`;
+      }
+      if (i === state.index && state.screen === "play") {
+        return `<span class="pip pip-now"></span>`;
+      }
+      return `<span class="pip"></span>`;
+    })
+    .join("");
+}
+
 function renderPlay() {
   const scenario = state.queue[state.index];
   const pct = Math.round(((state.index + 1) / state.queue.length) * 100);
   return `
     <div class="hud">
-      <div>
+      <div class="hud-left">
         <span class="hud-label">${state.mode === "daily" ? `DAILY #${state.dayNum}` : "CAMPAIGN"}</span>
         <strong>${state.index + 1} / ${state.queue.length}</strong>
+        <span class="pip-row" aria-hidden="true">${renderHudPips()}</span>
       </div>
-      <div class="stack-pill">
-        STACK: <strong>${state.stackBtc.toFixed(2)} BTC</strong>
+      <div class="hud-right">
+        ${state.panicMode ? `<span id="panic-clock" class="clock-pill">⏱ ${state.timeLeft}s</span>` : ""}
+        <div class="stack-pill">
+          STACK: <strong>${state.stackBtc.toFixed(2)} BTC</strong>
+        </div>
       </div>
     </div>
     <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
@@ -615,6 +708,14 @@ function bindEvents() {
     });
   });
 
+  const togglePanic = document.getElementById("toggle-panic");
+  if (togglePanic) {
+    togglePanic.addEventListener("change", () => {
+      sfx.click();
+      state.panicMode = togglePanic.checked;
+    });
+  }
+
   const toggleDiff = document.getElementById("toggle-diff");
   if (toggleDiff) {
     toggleDiff.addEventListener("click", () => {
@@ -693,6 +794,7 @@ function initChrome() {
   if (homeBtn) {
     homeBtn.addEventListener("click", () => {
       sfx.click();
+      stopTimer();
       state.screen = "home";
       render();
     });

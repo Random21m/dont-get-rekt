@@ -340,6 +340,87 @@ export const SCENARIOS = [
     ],
     remedyKey: "steelBackup",
   },
+
+  {
+    id: "giveaway-livestream",
+    code: "CRISIS 09",
+    title: "The 'Double Your Bitcoin' Stream",
+    category: "SCAM",
+    stakeBtc: 0.35,
+    brief:
+      "A verified-looking YouTube livestream with 48,000 viewers is airing a famous Bitcoin conference clip with a QR overlay: 'Send 0.10–0.35 BTC to verify your wallet and receive 2X back instantly!'",
+    evidence: {
+      type: "chat",
+      sender: "BitcoinLive_Official ✓ · 48.2K watching",
+      badge: "LIVE STREAM",
+      messages: [
+        "🎉 PROMO ENDING IN 03:42 — Send 0.35 BTC to bc1qpromo...7777 and our smart bot sends 0.70 BTC right back!",
+        "Chat: @alex99: 'OMG IT ACTUALLY WORKED JUST GOT 0.7 BTC!!'  |  @sarah_b: 'Legit!! Thank you!!'",
+      ],
+      statusNote: "Notice: Live chat is locked to bots/pre-approved accounts, and the video is an old looped interview.",
+    },
+    actions: [
+      {
+        id: "send-promo",
+        label: "Send 0.35 BTC Before Timer Ends",
+        style: "danger",
+        correct: false,
+        outcomeTitle: "REKT BY CLASSIC 2X GIVEAWAY SCAM",
+        outcomeText:
+          "Hijacked channels, botted viewer counts, and fake chat hype steal millions every year. Rule #1 of Bitcoin: NOBODY will ever double your coins if you send them first.",
+      },
+      {
+        id: "report-stream",
+        label: "Close & Report Scam Stream",
+        style: "safe",
+        correct: true,
+        outcomeTitle: "SURVIVED — SCAM IGNORED",
+        outcomeText:
+          "Easy dodge. Real Bitcoiners NEVER ask you to send coins to 'verify' or 'double' your stack—no matter how many viewers, blue checks, or countdown timers are on screen.",
+      },
+    ],
+    remedyKey: "bitcoinOnlyExchange",
+  },
+
+  {
+    id: "cloud-seed-photo",
+    code: "CRISIS 10",
+    title: "The 'Convenient' Seed Photo",
+    category: "BACKUP HYGIENE",
+    stakeBtc: 1.1,
+    brief:
+      "You just set up a fresh hardware wallet and wrote your 12 seed words on paper. You're worried about losing the paper, so you're tempted to snap a quick photo on your phone 'just in case.'",
+    evidence: {
+      type: "tx-summary",
+      rows: [
+        { k: "Phone Camera Roll", v: "Auto-syncs to iCloud / Google Photos" },
+        { k: "Cloud OCR Indexing", v: "Automatically reads text inside photos", warn: true },
+        { k: "Malicious Apps / Breach", v: "Photo library is #1 target for seed drainers", warn: true },
+        { k: "Offline Steel / Paper", v: "Zero internet exposure — air-gapped" },
+      ],
+    },
+    actions: [
+      {
+        id: "take-photo",
+        label: "Snap a Quick Photo (Delete It Later)",
+        style: "danger",
+        correct: false,
+        outcomeTitle: "REKT BY CLOUD SYNC & OCR",
+        outcomeText:
+          "Even if you delete a photo later, cloud sync, thumbnails, and 'Recently Deleted' folders keep copies—and malware specifically scans photo libraries for 12/24-word lists. Your stack was drained months later.",
+      },
+      {
+        id: "offline-steel",
+        label: "Never Photograph — Stamp on Steel Offline",
+        style: "safe",
+        correct: true,
+        outcomeTitle: "SURVIVED — AIR-GAPPED BACKUP",
+        outcomeText:
+          "Golden rule: your seed phrase must NEVER touch a camera, keyboard, screenshot, cloud drive, or password manager. Pen, paper, and fireproof steel only.",
+      },
+    ],
+    remedyKey: "steelBackup",
+  },
 ];
 
 /**

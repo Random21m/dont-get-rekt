@@ -14,8 +14,8 @@ import { buildShareText, getRank } from "../src/scorecard.js";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 
-test("all 8 scenarios have valid structure, winning action, and valid remedyKey", () => {
-  assert.equal(SCENARIOS.length, 8);
+test("all 10 scenarios have valid structure, winning action, and valid remedyKey", () => {
+  assert.equal(SCENARIOS.length, 10);
   const ids = new Set();
   for (const sc of SCENARIOS) {
     assert.ok(!ids.has(sc.id), `duplicate scenario id: ${sc.id}`);
