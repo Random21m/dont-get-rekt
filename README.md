@@ -2,15 +2,20 @@
 
 **Can your simulated 2.10 BTC survive real-world attacks?**
 
-An offline-first, zero-tracking Bitcoin self-custody survival game. Instead of boring quizzes, you inspect real-looking attack screens—clipboard vanity swaps, lied-to laptop vs. hardware signer change outputs, fake support DMs, tampered SHA-256 releases, 546-sat dust attacks, fat-fingered miner fees, and 2-of-3 multisig house-fire recovery.
+### ▶ [Play Live → https://random21m.github.io/dont-get-rekt/](https://random21m.github.io/dont-get-rekt/)
+
+[![DON'T GET REKT — Offline Bitcoin Self-Custody Survival Game](og-image.png)](https://random21m.github.io/dont-get-rekt/)
+
+An offline-first, zero-tracking Bitcoin self-custody survival game built to be impossible to memorize or pattern-match. Every round rolls fresh CSPRNG data and forces you to inspect real-world Bitcoin traps under a live countdown clock.
 
 ## Features
-* **CSPRNG Procedural Engine (`crypto.getRandomValues`):** Every run generates brand-new Bech32 addresses, 64-char SHA-256 hashes, hardware signer screens, fee math, Lightning invoices, and UTXO puzzles—randomly mixing **subtle attacks** with **100% legitimate transactions** behind neutral shuffled buttons.
+* **14 CSPRNG Procedural Families (`crypto.getRandomValues`):** Fresh `bc1q`/`bc1p` addresses, 64-char SHA-256 digests, hardware signer screens, fee math, BOLT11 Lightning invoices, address poisoning, dynamic 1-or-2 UTXO coin control, spear-phishing emails, Cashu mints, Nostr NIP-07/`nsec` prompts, PSBT `SIGHASH` audits, BIP-39 fingerprints, multisig quorums, and 0-conf RBF trades.
+* **Zero Spoilers & ~50/50 Attack vs. Legit:** Neutral shuffled buttons and realistic raw data—no red/green giveaways, and blindly clicking "Reject" fails too.
 * **Daily 5-Crisis Gauntlet** (Wordle-style date-seeded run — same 5 unpredictable crises worldwide each day)
-* **♾️ Endless "Survive Until Rekt" Mode + ⚡ 20s Panic Mode** (infinite CSPRNG stream that speeds up as your streak climbs)
-* **12-Crisis Full Drill** mixing 8 procedural generators and 12 curated real-world Bitcoin crises
-* **1-Tap Shareable Scorecard** (copyable `🟩🟥` grid for X/Nostr + downloadable 1200×630 PNG report card)
-* **100% Static & Offline PWA** — vanilla HTML/JS/CSS, zero external CDNs, zero accounts, zero analytics, zero real keys
+* **♾️ Sudden-Death Endless Mode + 15s → 8s Live Clock:** One mistake wipes your stack, and the clock tightens as your streak climbs *(untimed Practice toggle included)*.
+* **🌪 Chaos Noise Mode:** Optional Web Audio distraction synthesizer (heartbeats, fake DM pings, radio static, urgent final-5s ticks — zero audio files).
+* **1-Tap Shareable Scorecard:** Copyable `🟩🟥` grid for X/Nostr + downloadable `1200×630` PNG report card.
+* **100% Static & Offline PWA:** Vanilla HTML/JS/CSS, zero external CDNs, zero accounts, zero tracking, zero real keys.
 
 ## Run Locally
 
