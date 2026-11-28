@@ -1,0 +1,722 @@
+import { SITE_CONFIG } from "./config.js";
+import { sfx } from "./audio.js";
+import {
+  SCENARIOS,
+  STARTING_STACK_BTC,
+  getDailyScenarios,
+  getDayNumber,
+  evaluateAction,
+} from "./scenarios.js";
+import { buildShareText, getRank, renderScorecardCanvas } from "./scorecard.js";
+
+const STORAGE_KEY = "dont_get_rekt_stats_v1";
+
+const state = {
+  screen: "home", // home | play | debrief | summary
+  mode: "daily", // daily | campaign
+  dayNum: getDayNumber(),
+  queue: [],
+  index: 0,
+  stackBtc: STARTING_STACK_BTC,
+  results: [],
+  lastOutcome: null,
+  hardwareInspected: false,
+  diffRevealed: false,
+  selectedUtxos: new Set(),
+};
+
+function loadStats() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") || {};
+  } catch {
+    return {};
+  }
+}
+
+function saveRunStats(mode, dayNum, survived, total, stackBtc) {
+  try {
+    const stats = loadStats();
+    stats.runs = (stats.runs || 0) + 1;
+    stats.bestStack = Math.max(stats.bestStack || 0, stackBtc);
+    if (mode === "daily") {
+      stats.lastDailyDay = dayNum;
+      stats.lastDailyScore = `${survived}/${total}`;
+      stats.dailyStreak =
+        stats.prevDailyDay === dayNum - 1
+          ? (stats.dailyStreak || 0) + 1
+          : stats.prevDailyDay === dayNum
+            ? stats.dailyStreak || 1
+            : 1;
+      stats.prevDailyDay = dayNum;
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(stats));
+  } catch {
+    // Ignore storage failures in private browsing
+  }
+}
+
+function esc(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function renderDiffPair(a, b, highlight) {
+  if (!highlight) {
+    return { leftHtml: esc(a), rightHtml: esc(b) };
+  }
+  let leftHtml = "";
+  let rightHtml = "";
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i++) {
+    const ca = a[i] || "";
+    const cb = b[i] || "";
+    if (ca !== cb) {
+      leftHtml += `<mark class="diff-bad">${esc(ca)}</mark>`;
+      rightHtml += `<mark class="diff-bad">${esc(cb)}</mark>`;
+    } else {
+      leftHtml += esc(ca);
+      rightHtml += esc(cb);
+    }
+  }
+  return { leftHtml, rightHtml };
+}
+
+function startRun(mode) {
+  sfx.click();
+  state.mode = mode;
+  state.index = 0;
+  state.stackBtc = STARTING_STACK_BTC;
+  state.results = [];
+  state.lastOutcome = null;
+  resetScenarioInteraction();
+
+  if (mode === "daily") {
+    const daily = getDailyScenarios(new Date(), 5);
+    state.dayNum = daily.dayNum;
+    state.queue = daily.scenarios;
+  } else {
+    state.queue = [...SCENARIOS];
+  }
+  state.screen = "play";
+  render();
+}
+
+function resetScenarioInteraction() {
+  state.hardwareInspected = false;
+  state.diffRevealed = false;
+  state.selectedUtxos = new Set();
+}
+
+function handleAction(actionId) {
+  const scenario = state.queue[state.index];
+  const action = scenario.actions.find((a) => a.id === actionId);
+  if (!action) return;
+
+  if (action.correct === "utxo-check" && state.selectedUtxos.size === 0) {
+    const notice = document.getElementById("utxo-warning");
+    if (notice) notice.textContent = "Select at least one UTXO first.";
+    sfx.click();
+    return;
+  }
+
+  const outcome = evaluateAction(scenario, action, [...state.selectedUtxos]);
+  state.stackBtc = Math.max(0, +(state.stackBtc - outcome.lostBtc).toFixed(8));
+  state.lastOutcome = { ...outcome, scenario };
+  state.results.push({ scenario, survived: outcome.survived, lostBtc: outcome.lostBtc });
+
+  if (outcome.survived) sfx.survive();
+  else sfx.rekt();
+
+  state.screen = "debrief";
+  render();
+}
+
+function nextScenario() {
+  sfx.click();
+  state.index += 1;
+  resetScenarioInteraction();
+  if (state.index >= state.queue.length) {
+    const survived = state.results.filter((r) => r.survived).length;
+    saveRunStats(state.mode, state.dayNum, survived, state.results.length, state.stackBtc);
+    state.screen = "summary";
+    if (survived === state.results.length) sfx.victory();
+  } else {
+    state.screen = "play";
+  }
+  render();
+}
+
+function renderSponsorBar() {
+  const sp = SITE_CONFIG.sponsor;
+  if (sp.enabled) {
+    return `
+      <a class="sponsor-bar" href="${esc(sp.url)}" target="_blank" rel="noopener noreferrer">
+        <span class="sponsor-pill">${esc(sp.label)}</span>
+        <span class="sponsor-text"><strong>${esc(sp.name)}</strong> — ${esc(sp.pitch)}</span>
+        <span class="sponsor-cta">${esc(sp.ctaText)}</span>
+      </a>
+    `;
+  }
+  return `
+    <button class="sponsor-bar sponsor-bar-btn" data-open-modal="sponsor" type="button">
+      <span class="sponsor-pill">${esc(sp.label)}</span>
+      <span class="sponsor-text">${esc(sp.pitch)}</span>
+      <span class="sponsor-cta">${esc(sp.ctaText)}</span>
+    </button>
+  `;
+}
+
+function renderHome() {
+  const stats = loadStats();
+  const dailyNum = getDayNumber();
+  return `
+    <section class="panel hero">
+      <div class="eyebrow">OFFLINE BITCOIN SELF-CUSTODY SIMULATOR · ZERO TRACKING</div>
+      <h1>DON'T GET <span class="accent-red">REKT</span></h1>
+      <p class="lead">
+        You start with <strong>2.10 BTC</strong> (simulated). Survive real-world clipboard malware,
+        evil change outputs, fake support DMs, tampered binaries, dust attacks, and house fires.
+      </p>
+
+      <div class="cta-row">
+        <button class="btn btn-primary" data-start="daily" type="button">
+          ▶ Play Daily Gauntlet #${dailyNum} <span class="btn-sub">5 Crises · 3 min</span>
+        </button>
+        <button class="btn btn-secondary" data-start="campaign" type="button">
+          Full Campaign <span class="btn-sub">All ${SCENARIOS.length} Crises</span>
+        </button>
+      </div>
+
+      ${
+        stats.runs
+          ? `<div class="stats-strip">
+               <span>Runs: <strong>${stats.runs}</strong></span>
+               <span>Daily Streak: <strong>${stats.dailyStreak || 0}</strong></span>
+               <span>Best Stack Saved: <strong>${(stats.bestStack || 0).toFixed(2)} BTC</strong></span>
+             </div>`
+          : `<div class="stats-strip">
+               <span>100% Client-Side</span>
+               <span>Zero Real Keys</span>
+               <span>Shareable Scorecard</span>
+             </div>`
+      }
+    </section>
+
+    <section class="grid-3">
+      <article class="mini-card">
+        <h3>1. Inspect, Don't Guess</h3>
+        <p>Compare addresses, toggle hardware screens, verify SHA-256 hashes, and pick UTXOs like real self-custody.</p>
+      </article>
+      <article class="mini-card">
+        <h3>2. Lose Fake Sats Here</h3>
+        <p>Learn the exact attacks that drain real wallets—before a real mistake costs you your stack.</p>
+      </article>
+      <article class="mini-card">
+        <h3>3. Flex Your Score</h3>
+        <p>Share your Daily 🟩🟥 grid or PNG Report Card on X & Nostr and challenge your Bitcoin friends.</p>
+      </article>
+    </section>
+
+    ${renderSponsorBar()}
+  `;
+}
+
+function renderEvidence(scenario) {
+  const ev = scenario.evidence;
+
+  if (ev.type === "compare") {
+    const { leftHtml, rightHtml } = renderDiffPair(ev.leftValue, ev.rightValue, state.diffRevealed);
+    return `
+      <div class="evidence-box">
+        <div class="code-field">
+          <div class="field-label">${esc(ev.leftLabel)}</div>
+          <div class="mono-box">${leftHtml}</div>
+        </div>
+        <div class="code-field">
+          <div class="field-label">${esc(ev.rightLabel)}</div>
+          <div class="mono-box">${rightHtml}</div>
+        </div>
+        <div class="evidence-tools">
+          <button class="btn-tiny" id="toggle-diff" type="button">
+            ${state.diffRevealed ? "Hide Character Magnifier" : "🔍 Inspect Character-by-Character"}
+          </button>
+          <span class="hint">${esc(ev.hint)}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  if (ev.type === "hardware-inspect") {
+    return `
+      <div class="evidence-box">
+        <div class="split-screens">
+          <div class="screen-mock laptop-mock">
+            <div class="mock-bar">${esc(ev.laptopTitle)}</div>
+            ${ev.laptopLines
+              .map((l) => `<div class="mock-row"><span>${esc(l.k)}</span><code>${esc(l.v)}</code></div>`)
+              .join("")}
+          </div>
+
+          <div class="screen-mock hw-mock ${state.hardwareInspected ? "hw-lit" : ""}">
+            <div class="mock-bar">${esc(ev.deviceTitle)}</div>
+            ${
+              state.hardwareInspected
+                ? ev.deviceLines
+                    .map(
+                      (l) =>
+                        `<div class="mock-row ${l.v.includes("EXTERNAL") ? "row-danger" : ""}"><span>${esc(l.k)}</span><code>${esc(l.v)}</code></div>`
+                    )
+                    .join("")
+                : `<div class="hw-locked">
+                     <p>Device waiting for verification...</p>
+                     <button class="btn btn-secondary" id="inspect-hw" type="button">
+                       📟 Look at Hardware Signer Screen
+                     </button>
+                   </div>`
+            }
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  if (ev.type === "chat") {
+    return `
+      <div class="evidence-box chat-box">
+        <div class="chat-header">
+          <strong>${esc(ev.sender)}</strong>
+          <span class="badge-muted">${esc(ev.badge)}</span>
+        </div>
+        ${ev.messages.map((m) => `<div class="chat-bubble">${esc(m)}</div>`).join("")}
+        <div class="status-note">💡 ${esc(ev.statusNote)}</div>
+      </div>
+    `;
+  }
+
+  if (ev.type === "utxo-picker") {
+    const selectedTotal = ev.utxos
+      .filter((u) => state.selectedUtxos.has(u.id))
+      .reduce((acc, u) => acc + u.amountBtc, 0);
+    return `
+      <div class="evidence-box">
+        <div class="field-label">INVOICE AMOUNT: <strong>${ev.targetBtc.toFixed(4)} BTC</strong> · SELECTED: <strong>${selectedTotal.toFixed(8)} BTC</strong></div>
+        <div class="utxo-list">
+          ${ev.utxos
+            .map((u) => {
+              const checked = state.selectedUtxos.has(u.id);
+              return `
+                <label class="utxo-row ${checked ? "utxo-selected" : ""}">
+                  <input type="checkbox" data-utxo="${esc(u.id)}" ${checked ? "checked" : ""} />
+                  <span class="utxo-main">
+                    <strong>${esc(u.label)}</strong>
+                    <span class="utxo-tag tag-${u.tag.toLowerCase().replace(/\s+/g, "-")}">${esc(u.tag)}</span>
+                  </span>
+                  <code class="utxo-amt">${u.amountBtc.toFixed(8)} BTC</code>
+                </label>
+              `;
+            })
+            .join("")}
+        </div>
+        <div id="utxo-warning" class="hint-warn"></div>
+      </div>
+    `;
+  }
+
+  if (ev.type === "tx-summary") {
+    return `
+      <div class="evidence-box">
+        <div class="mock-bar">RAW TRANSACTION SUMMARY</div>
+        ${ev.rows
+          .map(
+            (r) =>
+              `<div class="mock-row ${r.warn ? "row-danger" : ""}"><span>${esc(r.k)}</span><code>${esc(r.v)}</code></div>`
+          )
+          .join("")}
+      </div>
+    `;
+  }
+
+  if (ev.type === "checklist") {
+    return `
+      <div class="evidence-box">
+        <div class="mock-bar">RECOVERY INVENTORY</div>
+        <ul class="inv-list">
+          ${ev.items.map((item) => `<li>${esc(item)}</li>`).join("")}
+        </ul>
+      </div>
+    `;
+  }
+
+  if (ev.type === "email") {
+    return `
+      <div class="evidence-box email-box">
+        <div class="email-meta"><strong>From:</strong> <code>${esc(ev.from)}</code></div>
+        <div class="email-meta"><strong>Subject:</strong> ${esc(ev.subject)}</div>
+        <p class="email-body">${esc(ev.body)}</p>
+        <div class="fake-link">${esc(ev.cta)}</div>
+      </div>
+    `;
+  }
+
+  return "";
+}
+
+function renderPlay() {
+  const scenario = state.queue[state.index];
+  const pct = Math.round(((state.index + 1) / state.queue.length) * 100);
+  return `
+    <div class="hud">
+      <div>
+        <span class="hud-label">${state.mode === "daily" ? `DAILY #${state.dayNum}` : "CAMPAIGN"}</span>
+        <strong>${state.index + 1} / ${state.queue.length}</strong>
+      </div>
+      <div class="stack-pill">
+        STACK: <strong>${state.stackBtc.toFixed(2)} BTC</strong>
+      </div>
+    </div>
+    <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+
+    <section class="panel scenario-card">
+      <div class="scenario-top">
+        <span class="cat-badge">${esc(scenario.category)}</span>
+        <span class="stake-badge">AT RISK: ${scenario.stakeBtc.toFixed(2)} BTC</span>
+      </div>
+      <h2>${esc(scenario.title)}</h2>
+      <p class="brief">${esc(scenario.brief)}</p>
+
+      ${renderEvidence(scenario)}
+
+      <div class="action-row">
+        ${scenario.actions
+          .map(
+            (a) => `
+              <button class="btn btn-${a.style}" data-action="${esc(a.id)}" type="button">
+                ${esc(a.label)}
+              </button>
+            `
+          )
+          .join("")}
+      </div>
+    </section>
+  `;
+}
+
+function renderDebrief() {
+  const out = state.lastOutcome;
+  const remedy = SITE_CONFIG.remedies[out.scenario.remedyKey];
+  return `
+    <div class="hud">
+      <div>
+        <span class="hud-label">DEBRIEF</span>
+        <strong>${state.index + 1} / ${state.queue.length}</strong>
+      </div>
+      <div class="stack-pill ${out.survived ? "" : "stack-hurt"}">
+        STACK: <strong>${state.stackBtc.toFixed(2)} BTC</strong>
+      </div>
+    </div>
+
+    <section class="panel debrief-card ${out.survived ? "debrief-ok" : "debrief-bad"}">
+      <div class="outcome-pill">${out.survived ? "✓ STACK DEFENDED" : `✗ LOST ${out.lostBtc.toFixed(2)} BTC`}</div>
+      <h2>${esc(out.title)}</h2>
+      <p class="brief">${esc(out.text)}</p>
+
+      ${
+        remedy
+          ? `<div class="remedy-box">
+               <div class="remedy-head">
+                 <span class="remedy-badge">${esc(remedy.badge)}</span>
+                 <span>REAL-WORLD FIX</span>
+               </div>
+               <div class="remedy-body">
+                 <div>
+                   <strong>${esc(remedy.name)}</strong>
+                   <p>${esc(remedy.note)}</p>
+                 </div>
+                 <a class="btn btn-secondary btn-sm" href="${esc(remedy.url)}" target="_blank" rel="noopener noreferrer">
+                   Check Tool →
+                 </a>
+               </div>
+             </div>`
+          : ""
+      }
+
+      <div class="action-row">
+        <button class="btn btn-primary" id="next-btn" type="button">
+          ${state.index + 1 >= state.queue.length ? "View Final Report Card →" : "Next Crisis →"}
+        </button>
+      </div>
+    </section>
+  `;
+}
+
+function renderSummary() {
+  const survived = state.results.filter((r) => r.survived).length;
+  const total = state.results.length;
+  const rank = getRank(survived, total);
+  const shareText = buildShareText({
+    mode: state.mode,
+    dayNum: state.dayNum,
+    results: state.results,
+    finalStackBtc: state.stackBtc,
+    startingStackBtc: STARTING_STACK_BTC,
+  });
+
+  const xUrl = `https://x.com/intent/tweet?text=${encodeURIComponent(shareText)}`;
+
+  return `
+    <section class="panel summary-card">
+      <div class="eyebrow">${state.mode === "daily" ? `DAILY GAUNTLET #${state.dayNum} COMPLETE` : "FULL CAMPAIGN COMPLETE"}</div>
+      <h2 class="rank-title" style="color:${rank.color}">${esc(rank.title)}</h2>
+      <div class="summary-metrics">
+        <div class="metric"><span>SURVIVED</span><strong>${survived} / ${total}</strong></div>
+        <div class="metric"><span>STACK LEFT</span><strong>${state.stackBtc.toFixed(2)} BTC</strong></div>
+        <div class="metric"><span>RATING</span><strong>${esc(rank.badge)}</strong></div>
+      </div>
+
+      <div class="emoji-grid">${state.results.map((r) => (r.survived ? "🟩" : "🟥")).join(" ")}</div>
+
+      <div class="canvas-wrap">
+        <canvas id="scorecard-canvas" aria-label="Survival Report Card"></canvas>
+      </div>
+
+      <div class="cta-row">
+        <button class="btn btn-primary" id="copy-share" type="button">📋 Copy Score for X / Nostr</button>
+        <a class="btn btn-secondary" href="${xUrl}" target="_blank" rel="noopener noreferrer">Post on X →</a>
+        <button class="btn btn-secondary" id="download-png" type="button">⬇ Save PNG Card</button>
+      </div>
+      <div id="copy-feedback" class="hint-ok"></div>
+
+      <div class="breakdown-list">
+        ${state.results
+          .map(
+            (r) => `
+              <div class="breakdown-row">
+                <span class="${r.survived ? "txt-ok" : "txt-bad"}">${r.survived ? "✓" : "✗"}</span>
+                <span>${esc(r.scenario.title)}</span>
+                <span class="muted">${r.survived ? "Defended" : `-${r.lostBtc.toFixed(2)} BTC`}</span>
+              </div>
+            `
+          )
+          .join("")}
+      </div>
+
+      <div class="zap-cta">
+        <div>
+          <strong>Saved you from a future mistake?</strong>
+          <p>Value-4-Value: zap sats directly to <code>${esc(SITE_CONFIG.lightningAddress)}</code> — no ads, no trackers.</p>
+        </div>
+        <div class="zap-btns">
+          <button class="btn btn-primary btn-sm" data-open-modal="zap" type="button">⚡ Zap Sats</button>
+          <button class="btn btn-secondary btn-sm" id="play-again" type="button">Play Again</button>
+        </div>
+      </div>
+    </section>
+
+    ${renderSponsorBar()}
+  `;
+}
+
+function openModal(kind) {
+  const modal = document.getElementById("modal-overlay");
+  const body = document.getElementById("modal-body");
+  if (!modal || !body) return;
+
+  if (kind === "zap") {
+    body.innerHTML = `
+      <h3>⚡ Support DON'T GET REKT</h3>
+      <p>100% free, open-source, zero tracking. If this sharpened your self-custody instincts, zap any amount via Lightning:</p>
+      <div class="mono-box copy-target">${esc(SITE_CONFIG.lightningAddress)}</div>
+      <div class="cta-row">
+        <button class="btn btn-primary btn-sm" id="copy-ln" type="button">Copy Lightning Address</button>
+        <a class="btn btn-secondary btn-sm" href="lightning:${esc(SITE_CONFIG.lightningAddress)}">Open Wallet</a>
+      </div>
+      <div id="ln-copied" class="hint-ok"></div>
+    `;
+  } else if (kind === "sponsor") {
+    body.innerHTML = `
+      <h3>🤝 Sponsor a Self-Custody Level</h3>
+      <p>Put your Bitcoin-only hardware wallet, backup tool, or service in front of high-intent self-custody learners—with zero tracking pixels or ad networks.</p>
+      <div class="tier-list">
+        ${SITE_CONFIG.sponsorTiers
+          .map(
+            (t) => `
+              <div class="tier-item">
+                <div class="tier-top"><strong>${esc(t.name)}</strong><span class="accent-orange">${esc(t.price)}</span></div>
+                <p>${esc(t.perks)}</p>
+              </div>
+            `
+          )
+          .join("")}
+      </div>
+      <p class="muted">Reach out to <strong>${esc(SITE_CONFIG.sponsorEmailOrContact)}</strong> or zap directly to <code>${esc(SITE_CONFIG.lightningAddress)}</code>.</p>
+    `;
+  }
+
+  modal.hidden = false;
+  const copyLn = document.getElementById("copy-ln");
+  if (copyLn) {
+    copyLn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(SITE_CONFIG.lightningAddress);
+        document.getElementById("ln-copied").textContent = "Copied Lightning address!";
+      } catch {
+        document.getElementById("ln-copied").textContent = SITE_CONFIG.lightningAddress;
+      }
+    });
+  }
+}
+
+function closeModal() {
+  const modal = document.getElementById("modal-overlay");
+  if (modal) modal.hidden = true;
+}
+
+function render() {
+  const root = document.getElementById("app");
+  if (!root) return;
+
+  if (state.screen === "home") root.innerHTML = renderHome();
+  else if (state.screen === "play") root.innerHTML = renderPlay();
+  else if (state.screen === "debrief") root.innerHTML = renderDebrief();
+  else if (state.screen === "summary") root.innerHTML = renderSummary();
+
+  bindEvents();
+
+  if (state.screen === "summary") {
+    const canvas = document.getElementById("scorecard-canvas");
+    if (canvas) {
+      renderScorecardCanvas(canvas, {
+        mode: state.mode,
+        dayNum: state.dayNum,
+        results: state.results,
+        finalStackBtc: state.stackBtc,
+        startingStackBtc: STARTING_STACK_BTC,
+      });
+    }
+  }
+}
+
+function bindEvents() {
+  document.querySelectorAll("[data-start]").forEach((btn) => {
+    btn.addEventListener("click", () => startRun(btn.dataset.start));
+  });
+
+  document.querySelectorAll("[data-action]").forEach((btn) => {
+    btn.addEventListener("click", () => handleAction(btn.dataset.action));
+  });
+
+  document.querySelectorAll("[data-open-modal]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      sfx.click();
+      openModal(btn.dataset.openModal);
+    });
+  });
+
+  const toggleDiff = document.getElementById("toggle-diff");
+  if (toggleDiff) {
+    toggleDiff.addEventListener("click", () => {
+      sfx.inspect();
+      state.diffRevealed = !state.diffRevealed;
+      render();
+    });
+  }
+
+  const inspectHw = document.getElementById("inspect-hw");
+  if (inspectHw) {
+    inspectHw.addEventListener("click", () => {
+      sfx.inspect();
+      state.hardwareInspected = true;
+      render();
+    });
+  }
+
+  document.querySelectorAll("[data-utxo]").forEach((box) => {
+    box.addEventListener("change", () => {
+      sfx.click();
+      if (box.checked) state.selectedUtxos.add(box.dataset.utxo);
+      else state.selectedUtxos.delete(box.dataset.utxo);
+      render();
+    });
+  });
+
+  const nextBtn = document.getElementById("next-btn");
+  if (nextBtn) nextBtn.addEventListener("click", nextScenario);
+
+  const playAgain = document.getElementById("play-again");
+  if (playAgain) {
+    playAgain.addEventListener("click", () => {
+      sfx.click();
+      state.screen = "home";
+      render();
+    });
+  }
+
+  const copyShare = document.getElementById("copy-share");
+  if (copyShare) {
+    copyShare.addEventListener("click", async () => {
+      const text = buildShareText({
+        mode: state.mode,
+        dayNum: state.dayNum,
+        results: state.results,
+        finalStackBtc: state.stackBtc,
+        startingStackBtc: STARTING_STACK_BTC,
+      });
+      try {
+        await navigator.clipboard.writeText(text);
+        document.getElementById("copy-feedback").textContent = "Copied scorecard to clipboard!";
+      } catch {
+        document.getElementById("copy-feedback").textContent = "Copy failed—screenshot the card above.";
+      }
+      sfx.click();
+    });
+  }
+
+  const downloadPng = document.getElementById("download-png");
+  if (downloadPng) {
+    downloadPng.addEventListener("click", () => {
+      const canvas = document.getElementById("scorecard-canvas");
+      if (!canvas) return;
+      const a = document.createElement("a");
+      a.download = `dont-get-rekt-${state.mode === "daily" ? `day-${state.dayNum}` : "campaign"}.png`;
+      a.href = canvas.toDataURL("image/png");
+      a.click();
+      sfx.click();
+    });
+  }
+}
+
+function initChrome() {
+  const homeBtn = document.getElementById("nav-home");
+  if (homeBtn) {
+    homeBtn.addEventListener("click", () => {
+      sfx.click();
+      state.screen = "home";
+      render();
+    });
+  }
+
+  const muteBtn = document.getElementById("btn-mute");
+  if (muteBtn) {
+    muteBtn.addEventListener("click", () => {
+      const muted = sfx.toggleMute();
+      muteBtn.textContent = muted ? "🔇" : "🔊";
+      muteBtn.setAttribute("aria-label", muted ? "Unmute sound" : "Mute sound");
+    });
+  }
+
+  document.getElementById("btn-zap-top")?.addEventListener("click", () => openModal("zap"));
+  document.getElementById("modal-close")?.addEventListener("click", closeModal);
+  document.getElementById("modal-overlay")?.addEventListener("click", (e) => {
+    if (e.target.id === "modal-overlay") closeModal();
+  });
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
+}
+
+initChrome();
+render();

@@ -1,0 +1,81 @@
+/**
+ * DON'T GET REKT — CFO Revenue & Distribution Control Panel
+ *
+ * Edit ONLY this file to update your Lightning address, sponsor slots,
+ * and self-custody referral/affiliate links. Zero backend required.
+ */
+
+export const SITE_CONFIG = {
+  appName: "DON'T GET REKT",
+  tagline: "Can your 2.10 BTC survive real-world attacks?",
+  shareUrl: "https://random21m.github.io/dont-get-rekt/",
+  githubUrl: "https://github.com/Random21m/dont-get-rekt",
+
+  // Direct Value-4-Value Lightning address & contact
+  lightningAddress: "keywest@strike.me",
+  sponsorEmailOrContact: "@Random21m on X / Nostr",
+
+  // Active top/footer sponsor slot (set enabled: true when a sponsor pays)
+  sponsor: {
+    enabled: false,
+    label: "OPEN SPONSOR SLOT",
+    name: "Your Bitcoin Brand Here",
+    pitch: "Reach high-intent self-custody Bitcoiners right when they're learning hardware & backup security.",
+    ctaText: "Sponsor a Level →",
+    url: "#sponsor",
+  },
+
+  // Pricing guide shown inside the "Sponsor This Game" modal (edit anytime)
+  sponsorTiers: [
+    {
+      name: "Scenario Sponsor",
+      price: "250,000 sats / mo",
+      perks: "Your brand featured on 1 crisis debrief card + link on the title screen.",
+    },
+    {
+      name: "Title Sponsor",
+      price: "750,000 sats / mo",
+      perks: "Top banner on every screen + custom security scenario inspired by your product.",
+    },
+    {
+      name: "Custom Team Drill",
+      price: "1,500,000 sats one-time",
+      perks: "Branded self-custody training scenario for your users, meetup, or company.",
+    },
+  ],
+
+  // High-intent real-world remedies shown on Debrief cards.
+  // Swap these URLs with your own affiliate / referral links to earn passive commission!
+  remedies: {
+    hardwareWallet: {
+      name: "Air-Gapped Hardware Signer (SeedSigner / Coldcard / Passport)",
+      note: "Verify every address & change output on an offline screen.",
+      url: "https://seedsigner.com/", // <-- Replace with your Coldcard / Foundation / Bitkey referral link
+      badge: "HARDWARE",
+    },
+    steelBackup: {
+      name: "Fireproof Steel Seed Backup",
+      note: "Paper burns and fades. Stamp your 12/24 words in stainless steel.",
+      url: "https://jlopp.github.io/metal-bitcoin-storage-reviews/", // <-- Replace with your steel backup referral link
+      badge: "BACKUP",
+    },
+    multisigCoordinator: {
+      name: "Sparrow Wallet (Verify Outputs, UTXOs & RBF)",
+      note: "Full coin control, RBF fee bumping, and descriptor backups.",
+      url: "https://sparrowwallet.com/",
+      badge: "FREE FOSS",
+    },
+    practiceDryrun: {
+      name: "DRYRUN — SeedSigner Rehearsal Tool",
+      note: "Practice air-gapped signing from start to finish with zero real funds.",
+      url: "https://random21m.github.io/dryrun/",
+      badge: "BY RANDOM21M",
+    },
+    bitcoinOnlyExchange: {
+      name: "Bitcoin-Only Auto-Stack & Self-Custody",
+      note: "Withdraw cleanly to your own wallet on a schedule.",
+      url: "https://strike.me/", // <-- Replace with your Strike / River referral link
+      badge: "STACK",
+    },
+  },
+};
