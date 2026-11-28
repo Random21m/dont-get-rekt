@@ -34,13 +34,19 @@ Open `src/config.js` and replace the URLs inside `SITE_CONFIG.remedies` with you
 
 ---
 
-## 3. Pitch Your First 5 Sponsors (Week 2 — Highest Income Potential)
+## 3. SeedSigner Launch Shoutout & Pitching Next Month's Sponsors
+
+Month 1's **Founding Sponsor** slot is gifted to **SeedSigner FOSS** (live in `src/config.js`) for instant social proof and community goodwill. Tag `@SeedSigner` in your launch thread:
+
+> Gifted our Month 1 Founding Sponsor slot in DON'T GET REKT to @SeedSigner — because everyone learning Bitcoin self-custody should know they can build their own air-gapped, stateless open-source signer.
+>
+> Next month's sponsor slot is open for Bitcoin-only hardware/backup brands.
 
 Once you have a few thousand plays or a viral thread, DM 5–10 Bitcoin-only hardware/backup brands (Coinkite, Foundation, Stamp Seed, AnchorWatch, Unchained, Bull Bitcoin, Sparrow/Nunchuk ecosystem):
 
-> Hey [Name] — I built DON'T GET REKT (https://random21m.github.io/dont-get-rekt/), a free open-source Bitcoin self-custody game where people practice spotting clipboard malware, bad change outputs, and multisig fire recovery. We've had [X] players this week. Want to take the Scenario Sponsor slot (250k sats/mo) or Title Sponsor slot (750k sats/mo)? No ad pixels, just a clean link right on the debrief screen.
+> Hey [Name] — I built DON'T GET REKT (https://random21m.github.io/dont-get-rekt/), a free open-source Bitcoin self-custody game where people practice spotting clipboard malware, bad change outputs, and multisig fire recovery. We gifted Month 1's slot to SeedSigner FOSS and had [X] players this week. Want to claim Month 2's Scenario Sponsor slot (250k sats/mo) or Title Sponsor slot (750k sats/mo)? No ad pixels, just a clean link right on the debrief screen.
 
-When someone pays your Lightning address (`npub1t5nvfnlmegsqkqegcpnyek4qf4fc2f2gx2t4lm88h2kq22plpmxqdhgpa9@npub.cash`), flip `sponsor.enabled: true` in `src/config.js`, commit, and push—done in 30 seconds.
+When someone pays your Lightning address (`npub1t5nvfnlmegsqkqegcpnyek4qf4fc2f2gx2t4lm88h2kq22plpmxqdhgpa9@npub.cash`), update `sponsor` in `src/config.js`, commit, and push—done in 30 seconds.
 
 ---
 

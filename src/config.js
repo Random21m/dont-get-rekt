@@ -16,14 +16,15 @@ export const SITE_CONFIG = {
   supportQrPath: "./support-qr.svg",
   sponsorEmailOrContact: "@Random21m on X / Nostr",
 
-  // Active top/footer sponsor slot (set enabled: true when a sponsor pays)
+  // Active top/footer sponsor slot (set enabled: true when a sponsor is active)
   sponsor: {
-    enabled: false,
-    label: "OPEN SPONSOR SLOT",
-    name: "Your Bitcoin Brand Here",
-    pitch: "Reach high-intent self-custody Bitcoiners right when they're learning hardware & backup security.",
-    ctaText: "Sponsor a Level →",
-    url: "#sponsor",
+    enabled: true,
+    label: "FOUNDING SPONSOR · FOSS",
+    name: "SeedSigner",
+    pitch: "Build your own air-gapped, stateless DIY Bitcoin signing device — 100% open-source.",
+    ctaText: "Visit SeedSigner →",
+    url: "https://seedsigner.com/",
+    footnote: "Launch slot gifted to SeedSigner FOSS.",
   },
 
   // Pricing guide shown inside the "Sponsor This Game" modal (edit anytime)

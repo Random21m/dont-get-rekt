@@ -268,6 +268,14 @@ h2 {
   font-size: 0.9rem;
 }
 
+.sponsor-wrap {
+  margin-top: 16px;
+}
+
+.sponsor-wrap .sponsor-bar {
+  margin-top: 0;
+}
+
 .sponsor-bar {
   margin-top: 16px;
   width: 100%;
@@ -283,6 +291,31 @@ h2 {
   color: var(--text);
   text-decoration: none;
   text-align: left;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.sponsor-bar-active {
+  border-style: solid;
+  border-color: rgba(247, 147, 26, 0.42);
+  background: rgba(247, 147, 26, 0.08);
+}
+
+.sponsor-bar-active:hover,
+.sponsor-bar-btn:hover {
+  border-color: rgba(247, 147, 26, 0.78);
+  background: rgba(247, 147, 26, 0.12);
+}
+
+.sponsor-meta {
+  margin-top: 6px;
+  padding: 0 4px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: var(--muted);
 }
 
 .sponsor-bar-btn {

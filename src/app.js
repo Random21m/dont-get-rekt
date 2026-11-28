@@ -266,11 +266,17 @@ function renderSponsorBar() {
   const sp = SITE_CONFIG.sponsor;
   if (sp.enabled) {
     return `
-      <a class="sponsor-bar" href="${esc(sp.url)}" target="_blank" rel="noopener noreferrer">
-        <span class="sponsor-pill">${esc(sp.label)}</span>
-        <span class="sponsor-text"><strong>${esc(sp.name)}</strong> — ${esc(sp.pitch)}</span>
-        <span class="sponsor-cta">${esc(sp.ctaText)}</span>
-      </a>
+      <div class="sponsor-wrap">
+        <a class="sponsor-bar sponsor-bar-active" href="${esc(sp.url)}" target="_blank" rel="noopener noreferrer">
+          <span class="sponsor-pill">${esc(sp.label)}</span>
+          <span class="sponsor-text"><strong>${esc(sp.name)}</strong> — ${esc(sp.pitch)}</span>
+          <span class="sponsor-cta">${esc(sp.ctaText)}</span>
+        </a>
+        <div class="sponsor-meta">
+          <span>${esc(sp.footnote || "Featured Bitcoin-only sponsor.")}</span>
+          <button class="link-btn" data-open-modal="sponsor" type="button">Book next month's slot →</button>
+        </div>
+      </div>
     `;
   }
   return `
@@ -759,9 +765,11 @@ function openModal(kind) {
       <div id="ln-copied" class="hint-ok" role="status" aria-live="polite"></div>
     `;
   } else if (kind === "sponsor") {
+    const sp = SITE_CONFIG.sponsor;
     body.innerHTML = `
       <h3 id="modal-title">🤝 Sponsor a Self-Custody Level</h3>
       <p>Put your Bitcoin-only hardware wallet, backup tool, or service in front of high-intent self-custody learners—with zero tracking pixels or ad networks.</p>
+      ${sp.enabled && sp.footnote ? `<p class="muted"><strong>Current slot:</strong> ${esc(sp.footnote)} Next month's slots are open below.</p>` : ""}
       <div class="tier-list">
         ${SITE_CONFIG.sponsorTiers
         .map(
