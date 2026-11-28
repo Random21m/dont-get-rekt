@@ -1,5 +1,5 @@
-import { SITE_CONFIG } from "./config.js?v=17";
-import { sfx } from "./audio.js?v=17";
+import { SITE_CONFIG } from "./config.js?v=18";
+import { sfx } from "./audio.js?v=18";
 import {
   STARTING_STACK_BTC,
   FIELD_GUIDE_TOPICS,
@@ -8,7 +8,7 @@ import {
   generateNextEndlessCrisis,
   evaluateAction,
 } from "./scenarios.js";
-import { buildShareText, getRank, renderScorecardCanvas } from "./scorecard.js?v=17";
+import { buildShareText, getRank, renderScorecardCanvas } from "./scorecard.js?v=18";
 
 const STORAGE_KEY = "dont_get_rekt_stats_v2";
 
@@ -337,6 +337,7 @@ function renderHome() {
   const dailyNum = getDayNumber();
   return `
     <section class="panel hero">
+      <img class="hero-logo" src="./icon-192.png?v=18" alt="DON'T GET REKT shield logo" width="88" height="88" />
       <div class="eyebrow">ENTROPY-GENERATED BITCOIN SURVIVAL · ZERO TRACKING</div>
       <h1>DON'T GET <span class="accent-red">REKT</span></h1>
       <p class="lead">
