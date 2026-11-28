@@ -1009,3 +1009,16 @@ mark.diff-bad {
   border-color: var(--orange);
   background: #202836;
 }
+
+.toggle-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.chaos-on {
+  border-color: var(--red);
+  color: #ff8e96;
+  background: rgba(255, 77, 90, 0.14);
+}

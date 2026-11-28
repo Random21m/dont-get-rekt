@@ -35,10 +35,24 @@ function stopTimer() {
     clearInterval(state.timerId);
     state.timerId = null;
   }
+  sfx.stopChaos();
+}
+
+function syncChaosUi() {
+  const topBtn = document.getElementById("btn-chaos-top");
+  if (topBtn) {
+    topBtn.textContent = sfx.chaosEnabled ? "🌪 Chaos: ON" : "🌪 Chaos: OFF";
+    topBtn.classList.toggle("chaos-on", sfx.chaosEnabled);
+  }
+  const homeChk = document.getElementById("toggle-chaos");
+  if (homeChk) homeChk.checked = sfx.chaosEnabled;
 }
 
 function startTimerIfPanic() {
   stopTimer();
+  if (state.screen === "play" && sfx.chaosEnabled) {
+    sfx.startChaos();
+  }
   if (!state.panicMode || state.screen !== "play") return;
   // Brutal clock: 15s base, tightening down to 8s in Endless!
   const base = state.mode === "endless" ? Math.max(8, 15 - Math.floor(state.index / 2)) : 15;
@@ -48,7 +62,10 @@ function startTimerIfPanic() {
     const el = document.getElementById("panic-clock");
     if (el) {
       el.textContent = `⏱ ${state.timeLeft}s`;
-      if (state.timeLeft <= 5) el.classList.add("clock-urgent");
+      if (state.timeLeft <= 5) {
+        el.classList.add("clock-urgent");
+        sfx.tickUrgent(state.timeLeft);
+      }
     }
     if (state.timeLeft <= 0) {
       stopTimer();
@@ -268,10 +285,16 @@ function renderHome() {
         </button>
       </div>
 
-      <label class="panic-toggle">
-        <input type="checkbox" id="toggle-panic" ${state.panicMode ? "checked" : ""} />
-        <span>⏱ <strong>Live Clock</strong> (15s → 8s in Endless · uncheck for untimed Practice)</span>
-      </label>
+      <div class="toggle-row">
+        <label class="panic-toggle">
+          <input type="checkbox" id="toggle-panic" ${state.panicMode ? "checked" : ""} />
+          <span>⏱ <strong>Live Clock</strong> (15s → 8s)</span>
+        </label>
+        <label class="panic-toggle">
+          <input type="checkbox" id="toggle-chaos" ${sfx.chaosEnabled ? "checked" : ""} />
+          <span>🌪 <strong>Chaos Noise</strong> (static, pings & heartbeat)</span>
+        </label>
+      </div>
 
       ${
         stats.runs
@@ -773,6 +796,15 @@ function bindEvents() {
     });
   }
 
+  const toggleChaos = document.getElementById("toggle-chaos");
+  if (toggleChaos) {
+    toggleChaos.addEventListener("change", () => {
+      sfx.click();
+      sfx.setChaos(toggleChaos.checked, state.screen === "play");
+      syncChaosUi();
+    });
+  }
+
   const toggleDiff = document.getElementById("toggle-diff");
   if (toggleDiff) {
     toggleDiff.addEventListener("click", () => {
@@ -858,12 +890,22 @@ function initChrome() {
     });
   }
 
+  const chaosTopBtn = document.getElementById("btn-chaos-top");
+  if (chaosTopBtn) {
+    chaosTopBtn.addEventListener("click", () => {
+      sfx.click();
+      sfx.setChaos(!sfx.chaosEnabled, state.screen === "play");
+      syncChaosUi();
+    });
+  }
+
   const muteBtn = document.getElementById("btn-mute");
   if (muteBtn) {
     muteBtn.addEventListener("click", () => {
       const muted = sfx.toggleMute();
       muteBtn.textContent = muted ? "🔇" : "🔊";
       muteBtn.setAttribute("aria-label", muted ? "Unmute sound" : "Mute sound");
+      if (!muted && sfx.chaosEnabled && state.screen === "play") sfx.startChaos();
     });
   }
 
