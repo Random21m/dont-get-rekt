@@ -774,7 +774,10 @@ function openModal(kind) {
         )
         .join("")}
       </div>
-      <p class="muted">Reach out to <strong>${esc(SITE_CONFIG.sponsorEmailOrContact)}</strong> or zap directly:</p>
+      <p class="muted">Reach out to <strong>${esc(SITE_CONFIG.sponsorEmailOrContact)}</strong> or scan / zap directly:</p>
+      <div class="support-qr-wrap support-qr-sm">
+        <img src="${esc(SITE_CONFIG.supportQrPath)}" alt="Lightning sponsor QR code" width="160" height="160" />
+      </div>
       ${renderLightningBox(SITE_CONFIG.lightningAddress)}
       <div class="cta-row">
         <button class="btn btn-primary btn-sm" id="copy-ln" type="button">Copy Lightning Address</button>

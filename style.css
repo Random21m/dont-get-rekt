@@ -1097,6 +1097,12 @@ mark.diff-bad {
   border-radius: 12px;
 }
 
+.support-qr-wrap.support-qr-sm {
+  margin: 4px auto 10px;
+  padding: 10px;
+  border-radius: 10px;
+}
+
 .support-qr-wrap img {
   display: block;
 }
