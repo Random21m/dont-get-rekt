@@ -6,6 +6,17 @@
 
 [![DON'T GET REKT — Offline Bitcoin Self-Custody Survival Game](og-image.png)](https://random21m.github.io/dont-get-rekt/)
 
+### 🎬 Full 1080p Narrated Walkthrough Video (3m 05s · 7 Chapters)
+
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=JboDPxLIFpw">
+    <img src="docs/youtube-thumbnail.png" alt="Watch the DON'T GET REKT Full 1080p Walkthrough on YouTube" width="85%">
+  </a>
+</p>
+
+> **[▶ Watch the full walkthrough on YouTube](https://www.youtube.com/watch?v=JboDPxLIFpw)** — 7-chapter tour covering the Daily 10-Crisis Gauntlet, 14 CSPRNG procedural attack families, Sudden-Death Endless Mode, Chaos Noise Mode, and shareable report cards.
+> Direct offline copy: [`docs/dont-get-rekt-tour.mp4`](https://raw.githubusercontent.com/Random21m/dont-get-rekt/main/docs/dont-get-rekt-tour.mp4)
+
 ## Quick Tour
 
 <p align="center">
