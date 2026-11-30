@@ -29,10 +29,20 @@ export const SITE_CONFIG = {
       ctaText: "Visit SeedSigner →",
       url: "https://seedsigner.com/",
     },
+    {
+      enabled: true,
+      label: "HARDWARE WALLET · REFERRAL",
+      name: "BitBox02",
+      pitch: "Swiss-made, open-source Bitcoin hardware wallet for rock-solid self-custody.",
+      ctaText: "Shop BitBox02 →",
+      url: "https://shop.bitbox.swiss/?ref=bnlrxbhz",
+      debriefCategories: ["HARDWARE SIGNING", "MULTISIG", "ADDRESS VERIFICATION"],
+      debriefRemedyKeys: ["hardwareWallet"],
+    },
   ],
 
   // Micro-caption shown under active sponsor banners (leave empty to auto-generate)
-  sponsorMetaNote: "Founding slot gifted to SeedSigner FOSS · Additional sponsor slots open.",
+  sponsorMetaNote: "Founding slot gifted to SeedSigner FOSS · BitBox02 referral link supports the game · Additional sponsor slots open.",
 
   // Fallback banner shown only if zero sponsors in `sponsors` are enabled
   sponsorFallback: {
@@ -64,10 +74,10 @@ export const SITE_CONFIG = {
   // Swap these URLs with your own affiliate / referral links to earn passive commission!
   remedies: {
     hardwareWallet: {
-      name: "Air-Gapped Hardware Signer (SeedSigner / Coldcard / Passport)",
-      note: "Verify every address & change output on an offline screen.",
-      url: "https://seedsigner.com/", // <-- Replace with your Coldcard / Foundation / Bitkey referral link
-      badge: "HARDWARE",
+      name: "BitBox02 Bitcoin-Only Hardware Wallet (Referral)",
+      note: "Swiss-made, open-source hardware signer — verify every address & change output on a dedicated screen.",
+      url: "https://shop.bitbox.swiss/?ref=bnlrxbhz",
+      badge: "HARDWARE · REFERRAL",
     },
     steelBackup: {
       name: "Fireproof Steel Seed Backup",

@@ -810,6 +810,7 @@ function openModal(kind) {
         <a class="btn btn-secondary btn-sm" href="lightning:${esc(SITE_CONFIG.lightningAddress)}">Open Wallet</a>
       </div>
       <div id="ln-copied" class="hint-ok" role="status" aria-live="polite"></div>
+      <p class="muted" style="margin-top:14px">Or support the game by picking up a <a href="https://shop.bitbox.swiss/?ref=bnlrxbhz" target="_blank" rel="noopener noreferrer">BitBox02 hardware wallet</a> <em>(referral link)</em>.</p>
     `;
   } else if (kind === "sponsor") {
     const activeNames = getActiveSponsors().map((s) => s.name).filter(Boolean);
@@ -839,6 +840,7 @@ function openModal(kind) {
         <a class="btn btn-secondary btn-sm" href="lightning:${esc(SITE_CONFIG.lightningAddress)}">Open Wallet</a>
       </div>
       <div id="ln-copied" class="hint-ok" role="status" aria-live="polite"></div>
+      <p class="muted" style="margin-top:14px">Or support the game by picking up a <a href="https://shop.bitbox.swiss/?ref=bnlrxbhz" target="_blank" rel="noopener noreferrer">BitBox02 hardware wallet</a> <em>(referral link)</em>.</p>
     `;
   }
 
