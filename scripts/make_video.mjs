@@ -144,6 +144,20 @@ async function synthesizeVoice(text, outMp3) {
   throw lastErr;
 }
 
+function collectStaticFiles(baseDir, prefix = "", out = new Map()) {
+  for (const entry of fs.readdirSync(baseDir, { withFileTypes: true })) {
+    if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
+    const full = path.join(baseDir, entry.name);
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) {
+      collectStaticFiles(full, rel, out);
+    } else if (entry.isFile()) {
+      out.set(rel, full);
+    }
+  }
+  return out;
+}
+
 function startStaticServer() {
   const MIME = {
     ".html": "text/html; charset=utf-8",
@@ -155,12 +169,13 @@ function startStaticServer() {
     ".jpg": "image/jpeg",
     ".webmanifest": "application/manifest+json",
   };
+  const files = collectStaticFiles(ROOT);
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
       const clean = (req.url || "/").split("?")[0];
       const rel = clean === "/" ? "index.html" : clean.replace(/^\/+/, "");
-      const fp = path.join(ROOT, rel);
-      if (fs.existsSync(fp) && fs.statSync(fp).isFile()) {
+      const fp = files.get(rel);
+      if (fp) {
         res.writeHead(200, { "Content-Type": MIME[path.extname(fp)] || "application/octet-stream" });
         fs.createReadStream(fp).pipe(res);
       } else {

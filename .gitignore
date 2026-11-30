@@ -1,0 +1,4 @@
+node_modules/
+docs/video-tmp/
+.DS_Store
+*.log
