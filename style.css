@@ -1963,3 +1963,29 @@ h3 {
 @media (prefers-contrast: more) {
   :root { --border: rgba(128, 128, 128, 0.6); --muted: var(--text-2); }
 }
+
+/* Polish pass 2 */
+#app:focus { outline: none; }
+
+input[type="checkbox"] {
+  accent-color: var(--orange);
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 560px) {
+  .topbar { flex-wrap: nowrap; gap: 6px; }
+  .brand { font-size: 0.95rem; white-space: nowrap; min-width: 0; }
+  .top-actions { gap: 6px; flex-shrink: 0; }
+  #btn-chaos-top { font-size: 0.8rem; padding: 6px 10px; }
+  .brand-logo { width: 26px; height: 26px; }
+}
+
+@media (max-width: 380px) {
+  .brand { font-size: 0; gap: 0; }
+  .brand-logo { width: 30px; height: 30px; }
+}
+
+.scenario-top { flex-wrap: wrap; }
+.cat-badge { border-radius: 12px; }

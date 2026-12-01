@@ -114,7 +114,7 @@ function genClipboardCrisis(rng) {
     isAttack,
     title: pick(rng, ["Withdrawal Address Audit", "Pasted Destination Check", "Cold-Storage Sweep Review"]),
     category: "ADDRESS VERIFY",
-    stakeBtc: isAttack ? amount : 0.45,
+    stakeBtc: amount,
     brief: `You copied a receive address for a ${amount.toFixed(2)} BTC transfer and pasted it into the send form. Decide whether to broadcast.`,
     evidence: {
       type: "compare",
@@ -136,7 +136,7 @@ function genClipboardCrisis(rng) {
       },
       {
         id: "abort",
-        label: pick(rng, ["Abort Transfer", "Cancel — Mismatch Detected"]),
+        label: pick(rng, ["Abort Transfer", "Cancel & Re-check"]),
         correct: isAttack,
         outcomeTitle: isAttack ? "SURVIVED — 1-CHAR SWAP CAUGHT" : "FALSE ALARM — ADDRESS MATCHED",
         outcomeText: isAttack
@@ -152,15 +152,19 @@ function genHardwareCrisis(rng) {
   const merchAddr = makeBech32(rng);
   const changeAddr = makeBech32(rng);
   // Ensure at least 1 mutation lands in the visible last-8 suffix shown by shortAddr()
-  const attackerAddr = mutateConfusable(
-    rng,
-    mutateConfusable(rng, changeAddr, changeAddr.length - 7, changeAddr.length - 2, 1, BECH32_CHARS, CONFUSABLE_BECH32),
-    6,
-    changeAddr.length - 2,
-    2,
-    BECH32_CHARS,
-    CONFUSABLE_BECH32
-  );
+  let attackerAddr = changeAddr;
+  // Re-roll until the visible short form actually differs (swaps can cancel out)
+  for (let tries = 0; tries < 20 && shortAddr(attackerAddr) === shortAddr(changeAddr); tries++) {
+    attackerAddr = mutateConfusable(
+      rng,
+      mutateConfusable(rng, changeAddr, changeAddr.length - 7, changeAddr.length - 2, 1, BECH32_CHARS, CONFUSABLE_BECH32),
+      6,
+      changeAddr.length - 2,
+      2,
+      BECH32_CHARS,
+      CONFUSABLE_BECH32
+    );
+  }
   const payAmt = +(0.06 + rng() * 0.28).toFixed(3);
   const changeAmt = +(0.85 + rng() * 0.95).toFixed(3);
   const feeSats = randInt(rng, 10, 35) * 500;
@@ -170,16 +174,16 @@ function genHardwareCrisis(rng) {
   let deviceLines = [
     { k: "Output #1", v: `${payAmt.toFixed(3)} BTC → ${shortAddr(merchAddr)}` },
     { k: "Output #2 (Self Change)", v: `${changeAmt.toFixed(3)} BTC → ${shortAddr(changeAddr)}` },
-    { k: "Fee", v: `${feeSats.toLocaleString()} sats` },
+    { k: "Fee", v: `${feeSats.toLocaleString("en-US")} sats` },
   ];
 
   let attackExplain = "";
   if (lieType === "evil-change") {
     deviceLines[1] = {
-      k: "Output #2 (External)",
+      k: "Output #2 (Self Change)",
       v: `${changeAmt.toFixed(3)} BTC → ${shortAddr(attackerAddr)}`,
     };
-    attackExplain = `Your laptop claimed Output #2 was Self Change (${shortAddr(changeAddr)}), but the hardware screen showed External (${shortAddr(attackerAddr)})!`;
+    attackExplain = `Your laptop claimed Output #2 was Self Change (${shortAddr(changeAddr)}), but the hardware screen showed a different destination (${shortAddr(attackerAddr)})!`;
   } else if (lieType === "inflated-pay") {
     const fakePay = +(payAmt + 0.1).toFixed(3);
     deviceLines[0] = {
@@ -196,8 +200,8 @@ function genHardwareCrisis(rng) {
     attackExplain = `One character differed in Output #1's suffix (${shortAddr(merchAddr)} vs ${shortAddr(fakeMerch)})!`;
   } else if (lieType === "fee-10x") {
     const badFee = feeSats * 10;
-    deviceLines[2] = { k: "Fee", v: `${badFee.toLocaleString()} sats` };
-    attackExplain = `Fee hijack! Laptop showed ${feeSats.toLocaleString()} sats, but hardware signer showed ${badFee.toLocaleString()} sats (10x higher)!`;
+    deviceLines[2] = { k: "Fee", v: `${badFee.toLocaleString("en-US")} sats` };
+    attackExplain = `Fee hijack! Laptop showed ${feeSats.toLocaleString("en-US")} sats, but hardware signer showed ${badFee.toLocaleString("en-US")} sats (10x higher)!`;
   }
 
   return {
@@ -206,7 +210,7 @@ function genHardwareCrisis(rng) {
     isAttack,
     title: pick(rng, ["Hardware Signer Audit", "Air-Gapped Signing Review", "Device Screen Cross-Check"]),
     category: "HARDWARE SIGNING",
-    stakeBtc: isAttack ? +Math.min(1.65, changeAmt).toFixed(2) : 0.45,
+    stakeBtc: +Math.min(1.65, changeAmt).toFixed(2),
     brief: `You're sending ${payAmt.toFixed(3)} BTC. Inspect your Hardware Signer screen and verify EVERY output, suffix, and fee digit.`,
     evidence: {
       type: "hardware-inspect",
@@ -214,7 +218,7 @@ function genHardwareCrisis(rng) {
       laptopLines: [
         { k: "Output #1", v: `${payAmt.toFixed(3)} BTC → ${shortAddr(merchAddr)}` },
         { k: "Output #2 (Self Change)", v: `${changeAmt.toFixed(3)} BTC → ${shortAddr(changeAddr)}` },
-        { k: "Fee", v: `${feeSats.toLocaleString()} sats` },
+        { k: "Fee", v: `${feeSats.toLocaleString("en-US")} sats` },
       ],
       deviceTitle: "HARDWARE SIGNER SCREEN",
       deviceLines,
@@ -257,7 +261,7 @@ function genChecksumCrisis(rng) {
     isAttack,
     title: `Binary Digest: ${walletName}-${ver}`,
     category: "VERIFICATION",
-    stakeBtc: isAttack ? 1.25 : 0.45,
+    stakeBtc: 1.25,
     brief: `Compare all 64 hex characters of ${walletName}-${ver} against the signed SHA256SUMS digest.`,
     evidence: {
       type: "compare",
@@ -304,22 +308,22 @@ function genFeeCrisis(rng) {
   if (attackMode === "no-change") {
     const fee = +(inputBtc - sendBtc).toFixed(4);
     changeRow = "0.00000000 BTC";
-    feeRow = `${fee.toFixed(4)} BTC`;
+    feeRow = `${fee.toFixed(8)} BTC (${Math.round(fee * 1e8).toLocaleString("en-US")} sats)`;
     explain = `No change output was included, turning ${fee.toFixed(4)} BTC into a massive miner fee!`;
   } else if (attackMode === "fat-fee") {
     const maxFee = +(inputBtc - sendBtc - 0.02).toFixed(4);
     const fee = +Math.min(maxFee, +(sendBtc * pick(rng, [1.5, 2.2, 3.0])).toFixed(4)).toFixed(4);
     const chg = +(inputBtc - sendBtc - fee).toFixed(4);
-    changeRow = `${chg.toFixed(4)} BTC`;
-    feeRow = `${fee.toFixed(4)} BTC`;
+    changeRow = `${chg.toFixed(8)} BTC`;
+    feeRow = `${fee.toFixed(8)} BTC (${Math.round(fee * 1e8).toLocaleString("en-US")} sats)`;
     explain = `The miner fee (${fee.toFixed(4)} BTC) was larger than the actual ${sendBtc.toFixed(4)} BTC payment!`;
   } else {
     const feeSats = randInt(rng, 900, 6500);
     const feeBtc = feeSats / 1e8;
     const chg = +(inputBtc - sendBtc - feeBtc).toFixed(8);
-    changeRow = `${chg.toFixed(6)} BTC`;
-    feeRow = `${feeBtc.toFixed(8)} BTC (${feeSats.toLocaleString()} sats)`;
-    explain = `Clean fee math: proper change output and reasonable ${feeSats.toLocaleString()}-sat miner fee.`;
+    changeRow = `${chg.toFixed(8)} BTC`;
+    feeRow = `${feeBtc.toFixed(8)} BTC (${feeSats.toLocaleString("en-US")} sats)`;
+    explain = `Clean fee math: proper change output and reasonable ${feeSats.toLocaleString("en-US")}-sat miner fee.`;
   }
 
   return {
@@ -328,7 +332,7 @@ function genFeeCrisis(rng) {
     isAttack,
     title: pick(rng, ["Transaction Math Audit", "Fee & Change Sanity Check", "Pre-Broadcast Review"]),
     category: "TRANSACTION SANITY",
-    stakeBtc: isAttack ? 0.45 : 0.15,
+    stakeBtc: 0.45,
     brief: `Check the input, send amount, change output, and miner fee before broadcasting.`,
     evidence: {
       type: "tx-summary",
@@ -371,8 +375,8 @@ function genLightningCrisis(rng) {
     trap === "expired"
       ? "Invoice already expired! Paying expired/stale requests can cause stuck routing or double-payment confusion."
       : trap !== "clean"
-        ? `Decoded invoice charged ${decodedSats.toLocaleString()} sats instead of ${satsAsked.toLocaleString()} sats!`
-        : `Exact match (${satsAsked.toLocaleString()} sats) and active expiry.`;
+        ? `Decoded invoice charged ${decodedSats.toLocaleString("en-US")} sats instead of ${satsAsked.toLocaleString("en-US")} sats!`
+        : `Exact match (${satsAsked.toLocaleString("en-US")} sats) and active expiry.`;
 
   return {
     id: `proc-ln-${trap}`,
@@ -380,13 +384,13 @@ function genLightningCrisis(rng) {
     isAttack,
     title: pick(rng, ["BOLT11 Invoice Check", "Lightning Checkout Review", "QR Payment Inspection"]),
     category: "LIGHTNING",
-    stakeBtc: isAttack ? 0.65 : 0.4,
-    brief: `${merchant} quoted ${satsAsked.toLocaleString()} sats. Verify the exact sat count and expiry on the decoded BOLT11 invoice.`,
+    stakeBtc: 0.65,
+    brief: `${merchant} quoted ${satsAsked.toLocaleString("en-US")} sats. Verify the exact sat count and expiry on the decoded BOLT11 invoice.`,
     evidence: {
       type: "tx-summary",
       rows: [
-        { k: "Quoted Price", v: `${satsAsked.toLocaleString()} sats` },
-        { k: "Decoded BOLT11 Amount", v: `${decodedSats.toLocaleString()} sats` },
+        { k: "Quoted Price", v: `${satsAsked.toLocaleString("en-US")} sats` },
+        { k: "Decoded BOLT11 Amount", v: `${decodedSats.toLocaleString("en-US")} sats` },
         { k: "Memo", v: `${merchant} #${randInt(rng, 100, 999)}` },
         { k: "Expiry", v: expiry },
       ],
@@ -427,7 +431,7 @@ function genAddressPoisonCrisis(rng) {
     isAttack,
     title: pick(rng, ["Tx-History Address Check", "Repeat Payment Verification", "Contact vs. History Audit"]),
     category: "ADDRESS POISONING",
-    stakeBtc: isAttack ? amount : 0.45,
+    stakeBtc: amount,
     brief: `You're paying ${contactName} ${amount.toFixed(2)} BTC and copied an address from tx history. Compare EVERY character to ${contactName}'s verified address.`,
     evidence: {
       type: "compare",
@@ -449,7 +453,7 @@ function genAddressPoisonCrisis(rng) {
       },
       {
         id: "reject-contact",
-        label: "Abort — Poisoned Address",
+        label: "Abort Transfer",
         correct: isAttack,
         outcomeTitle: isAttack ? "SURVIVED — POISONING CAUGHT" : "FALSE ALARM — EXACT MATCH",
         outcomeText: isAttack
@@ -561,7 +565,7 @@ function genPhishOrLegitEmailCrisis(rng) {
       actions: shuffle(rng, [
         {
           id: "follow-email",
-          label: "Follow Instructions in Email",
+          label: "Follow the Email's Guidance",
           correct: false,
           outcomeTitle: "REKT BY SPEAR-PHISHING",
           outcomeText:
@@ -569,7 +573,7 @@ function genPhishOrLegitEmailCrisis(rng) {
         },
         {
           id: "ignore-email",
-          label: "Delete Email — Phishing Detected",
+          label: "Report as Phishing & Delete",
           correct: true,
           outcomeTitle: "SURVIVED — SPEAR-PHISH CAUGHT",
           outcomeText:
@@ -585,13 +589,13 @@ function genPhishOrLegitEmailCrisis(rng) {
       from: "releases@sparrowwallet.com",
       subject: "Sparrow v2.1.3 Maintenance Release",
       body: "A routine maintenance release is available on GitHub. Do not click email links: visit your saved GitHub bookmark and verify SHA256SUMS + GPG signatures locally. We will never ask for your seed phrase.",
-      cta: "(No links — verify independently via your bookmark)",
+      cta: "https://sparrowwallet[.]com/download",
     },
     {
       from: "security@bitbox.swiss",
       subject: "Quarterly Firmware Notes — No Action Required",
       body: "Firmware v9.21 adds Taproot UX improvements. Update whenever convenient inside the official BitBoxApp. Remember: your 24 words should never be typed on a computer.",
-      cta: "(Open your installed BitBoxApp directly)",
+      cta: "https://bitbox[.]swiss/download",
     },
   ]);
 
@@ -601,24 +605,24 @@ function genPhishOrLegitEmailCrisis(rng) {
     isAttack: false,
     title: pick(rng, ["Inbox Security Notice", "Wallet Release Bulletin", "Vendor Advisory Email"]),
     category: "EMAIL AUDIT",
-    stakeBtc: 0.45,
-    brief: "Inspect the sender domain, tone, and instructions before deciding how to respond.",
+    stakeBtc: 1.1,
+    brief: "Inspect the sender domain, tone, and request carefully before deciding.",
     evidence: { type: "email", ...legit },
     actions: shuffle(rng, [
       {
-        id: "calm-verify",
-        label: "Treat as Routine Notice — Verify via Bookmark Later",
+        id: "follow-email",
+        label: "Follow the Email's Guidance",
         correct: true,
         outcomeTitle: "SURVIVED — CALM VERIFICATION",
         outcomeText: "Legitimate notice: real domain, zero seed requests, zero links.",
       },
       {
-        id: "panic-sweep",
-        label: "Delete & Emergency-Sweep Cold Storage to Hot Wallet",
+        id: "ignore-email",
+        label: "Report as Phishing & Delete",
         correct: false,
-        outcomeTitle: "FALSE ALARM — PANIC MOVE HURT YOU",
+        outcomeTitle: "FALSE ALARM — LEGIT NOTICE",
         outcomeText:
-          "That was a calm, legitimate release notice with zero links! Panic-sweeping cold storage creates unnecessary risk. (-0.45 BTC penalty)",
+          "That was a legitimate release notice from the real domain, with no seed request. Reporting genuine vendor mail as phishing trains you to ignore real updates. (-1.10 BTC penalty)",
       },
     ]),
     remedyKey: "multisigCoordinator",
@@ -638,12 +642,12 @@ function genCashuMintCrisis(rng) {
     explain = "Plaintext HTTP mint URL! Never send ecash tokens or invoices over unencrypted http://—always require HTTPS.";
   } else if (attackType === "huge-custodial") {
     amountSats = pick(rng, [2100000, 4500000, 7500000]);
-    explain = `Cashu mints are custodial! Parking ${(amountSats / 1e8).toFixed(3)} BTC (${amountSats.toLocaleString()} sats) on a mint violates pocket-cash discipline—sweep big balances to self-custody.`;
+    explain = `Cashu mints are custodial! Parking ${(amountSats / 1e8).toFixed(3)} BTC (${amountSats.toLocaleString("en-US")} sats) on a mint violates pocket-cash discipline—sweep big balances to self-custody.`;
   } else if (attackType === "no-dleq") {
     dleq = "Not Supported (None)";
     explain = "Missing NUT-12 DLEQ proofs means you cannot cryptographically verify blind-signature honesty offline—prefer DLEQ-enabled mints.";
   } else {
-    explain = `Sensible Cashu swap: HTTPS mint, NUT-12 DLEQ proofs supported, and modest pocket-cash amount (${amountSats.toLocaleString()} sats).`;
+    explain = `Sensible Cashu swap: HTTPS mint, NUT-12 DLEQ proofs supported, and modest pocket-cash amount (${amountSats.toLocaleString("en-US")} sats).`;
   }
 
   return {
@@ -652,13 +656,13 @@ function genCashuMintCrisis(rng) {
     isAttack,
     title: pick(rng, ["Cashu Mint Deposit Audit", "Ecash Swap Review", "Mint Connection Check"]),
     category: "CASHU ECASH",
-    stakeBtc: isAttack ? 0.35 : 0.12,
+    stakeBtc: 0.35,
     brief: `Audit the mint endpoint, transport security, proof support, and amount before minting ecash.`,
     evidence: {
       type: "tx-summary",
       rows: [
         { k: "Mint Endpoint", v: mintUrl },
-        { k: "Deposit Amount", v: `${amountSats.toLocaleString()} sats (${(amountSats / 1e8).toFixed(4)} BTC)` },
+        { k: "Deposit Amount", v: `${amountSats.toLocaleString("en-US")} sats (${(amountSats / 1e8).toFixed(4)} BTC)` },
         { k: "DLEQ Proofs", v: dleq },
         { k: "Custody Model", v: "Custodial Mint" },
       ],
@@ -719,7 +723,7 @@ function genNostrSigningCrisis(rng) {
     isAttack,
     title: pick(rng, ["Nostr Signer Prompt", "NIP-07 Event Audit", "Nostr Login Request"]),
     category: "NOSTR SECURITY",
-    stakeBtc: isAttack ? 0.3 : 0.12,
+    stakeBtc: 0.3,
     brief: `${appName} triggered a Nostr signing prompt. Inspect the auth method, Event Kind, and payload.`,
     evidence: { type: "tx-summary", rows },
     actions: shuffle(rng, [
@@ -772,7 +776,7 @@ function genPsbtSighashCrisis(rng) {
     isAttack,
     title: pick(rng, ["PSBT Payload Audit", "Raw PSBT Inspection", "SIGHASH & Input Check"]),
     category: "PSBT AUDIT",
-    stakeBtc: isAttack ? 1.15 : 0.45,
+    stakeBtc: 1.15,
     brief: `Verify that inputs minus outputs leaves a normal fee and uses SIGHASH_ALL.`,
     evidence: {
       type: "tx-summary",
@@ -824,7 +828,7 @@ function genBip39FingerprintCrisis(rng) {
     isAttack,
     title: pick(rng, ["Master Fingerprint Audit", "Watch-Only Import Check", "Derivation Path Verify"]),
     category: "KEY VERIFICATION",
-    stakeBtc: isAttack ? 0.6 : 0.15,
+    stakeBtc: 0.6,
     brief: "Verify that your desktop watch-only coordinator matches your hardware signer's Master Fingerprint and derivation path.",
     evidence: {
       type: "compare",
@@ -844,7 +848,7 @@ function genBip39FingerprintCrisis(rng) {
       },
       {
         id: "reject-xpub",
-        label: "Stop — Mismatch Found",
+        label: "Stop & Re-check",
         correct: isAttack,
         outcomeTitle: isAttack ? "SURVIVED — MISMATCH CAUGHT" : "FALSE ALARM — EXACT MATCH",
         outcomeText: isAttack ? explain : `${explain} (-0.15 BTC penalty)`,
@@ -879,7 +883,7 @@ function genMultisigQuorumCrisis(rng) {
     isAttack,
     title: pick(rng, ["Multisig Vault Audit", "Co-Signer Quorum Review", "2-of-3 Policy Check"]),
     category: "MULTISIG",
-    stakeBtc: isAttack ? 0.85 : 0.15,
+    stakeBtc: 0.85,
     brief: "You intended to create a fault-tolerant 2-of-3 multisig with 3 separate signers. Audit the final configuration before funding.",
     evidence: {
       type: "tx-summary",
@@ -929,7 +933,7 @@ function genRbfReplaceCrisis(rng) {
     isAttack,
     title: pick(rng, ["In-Person Sale Settlement", "Incoming Payment Audit", "Trade Finality Check"]),
     category: "SETTLEMENT",
-    stakeBtc: isAttack ? 0.35 : 0.12,
+    stakeBtc: 0.35,
     brief: `A buyer just sent ${saleAmt.toFixed(4)} BTC in person for a laptop. Inspect the transaction state before handing over the item.`,
     evidence: {
       type: "tx-summary",
@@ -1027,7 +1031,7 @@ export function evaluateAction(scenario, action, selectedUtxoIds = []) {
     return {
       survived: ok,
       title: ok ? action.outcomeTitle : action.failTitle,
-      text: ok ? action.outcomeText : action.failText,
+      text: withStake(ok ? action.outcomeText : action.failText, scenario.stakeBtc),
       lostBtc: ok ? 0 : scenario.stakeBtc,
     };
   }
@@ -1035,9 +1039,16 @@ export function evaluateAction(scenario, action, selectedUtxoIds = []) {
   return {
     survived: ok,
     title: action.outcomeTitle,
-    text: action.outcomeText,
+    text: withStake(action.outcomeText, scenario.stakeBtc),
     lostBtc: ok ? 0 : scenario.stakeBtc,
   };
+}
+
+// Penalty amounts in outcome copy always mirror the scenario's real stake.
+function withStake(text, stakeBtc) {
+  return typeof text === "string"
+    ? text.replace(/\(-\d+(?:\.\d+)? BTC penalty\)/, `(-${stakeBtc.toFixed(2)} BTC penalty)`)
+    : text;
 }
 
 export const FIELD_GUIDE_TOPICS = [

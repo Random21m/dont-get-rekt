@@ -1,4 +1,4 @@
-const CACHE = "dont-get-rekt-v19";
+const CACHE = "dont-get-rekt-v20";
 const ASSETS = [
   "./",
   "./index.html",
@@ -47,6 +47,6 @@ self.addEventListener("fetch", (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(event.request, { ignoreSearch: true }))
+      .catch(() => caches.match(event.request, { ignoreSearch: true }).then((r) => r || Response.error()))
   );
 });

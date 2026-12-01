@@ -167,3 +167,39 @@ test("zero external CDNs, fonts, or tracking scripts", () => {
     }
   }
 });
+
+test("stake and button labels never reveal whether a round is an attack", () => {
+  const byFamily = new Map();
+  for (let i = 0; i < 400; i++) {
+    const s = generateNextEndlessCrisis([]);
+    const key = s.family;
+    if (!byFamily.has(key)) byFamily.set(key, { atk: new Set(), ok: new Set(), labelsAtk: new Set(), labelsOk: new Set() });
+    const b = byFamily.get(key);
+    (s.isAttack ? b.atk : b.ok).add(s.stakeBtc);
+    s.actions.forEach((a) => (s.isAttack ? b.labelsAtk : b.labelsOk).add(a.label));
+  }
+  for (const [family, b] of byFamily) {
+    if (family === "utxo") continue;
+    // Any stake seen for attacks must also be possible for legit rounds, so the badge is not a tell.
+    // Fixed-stake families therefore have identical sets; random-amount families overlap in range.
+    if (b.atk.size === 1 && b.ok.size === 1) {
+      assert.deepEqual([...b.atk], [...b.ok], `${family}: stake differs between attack and legit`);
+    }
+    for (const label of b.labelsAtk) {
+      assert.ok(!/detected|poisoned|mismatch found|mismatch detected/i.test(label), `${family}: leaky label "${label}"`);
+    }
+  }
+});
+
+test("hardware evil-change is always visibly different on the device screen", () => {
+  const hwGen = PROCEDURAL_GENERATORS.find((fn) => fn.name === "genHardwareCrisis");
+  let seen = 0;
+  for (let i = 0; i < 4000; i++) {
+    const sc = hwGen(Math.random);
+    if (sc.id !== "proc-hw-evil-change") continue;
+    seen++;
+    assert.notEqual(sc.evidence.laptopLines[1].v, sc.evidence.deviceLines[1].v);
+    assert.equal(sc.evidence.laptopLines[1].k, sc.evidence.deviceLines[1].k, "row labels must not differ");
+  }
+  assert.ok(seen > 100, "expected plenty of evil-change samples");
+});

@@ -23,7 +23,12 @@ class SoundFX {
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return null;
-      this.ctx = new AudioCtx();
+      try {
+        this.ctx = new AudioCtx();
+      } catch {
+        this.ctx = null;
+        return null;
+      }
 
       const compressor = this.ctx.createDynamicsCompressor();
       compressor.threshold.value = -14;
@@ -43,8 +48,8 @@ class SoundFX {
   unlock() {
     const ctx = this._ensureContext();
     if (!ctx) return;
-    if (ctx.state === "suspended") {
-      ctx.resume().catch(() => {});
+    if (ctx.state !== "running") {
+      Promise.resolve(ctx.resume?.()).catch(() => {});
     }
     // Play a 1-sample silent buffer to unlock iOS/Safari WebAudio on first user gesture
     try {
@@ -66,8 +71,7 @@ class SoundFX {
       fn(ctx);
       return;
     }
-    ctx
-      .resume()
+    Promise.resolve(ctx.resume?.())
       .then(() => {
         if (!this.muted && this.ctx && this.ctx.state === "running") {
           fn(this.ctx);
