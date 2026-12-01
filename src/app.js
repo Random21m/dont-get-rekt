@@ -1,5 +1,5 @@
-import { SITE_CONFIG } from "./config.js?v=19";
-import { sfx } from "./audio.js?v=19";
+import { SITE_CONFIG } from "./config.js?v=20";
+import { sfx } from "./audio.js?v=20";
 import {
   STARTING_STACK_BTC,
   FIELD_GUIDE_TOPICS,
@@ -8,7 +8,7 @@ import {
   generateNextEndlessCrisis,
   evaluateAction,
 } from "./scenarios.js";
-import { buildShareText, getRank, renderScorecardCanvas } from "./scorecard.js?v=19";
+import { buildShareText, getRank, renderScorecardCanvas } from "./scorecard.js?v=20";
 
 const STORAGE_KEY = "dont_get_rekt_stats_v2";
 
@@ -52,6 +52,7 @@ function syncChaosUi() {
   if (topBtn) {
     topBtn.textContent = sfx.chaosEnabled ? "🌪 Chaos: ON" : "🌪 Chaos: OFF";
     topBtn.classList.toggle("chaos-on", sfx.chaosEnabled);
+    topBtn.setAttribute("aria-pressed", String(sfx.chaosEnabled));
   }
   const homeChk = document.getElementById("toggle-chaos");
   if (homeChk) homeChk.checked = sfx.chaosEnabled;
@@ -95,7 +96,7 @@ function startTimerIfPanic() {
 function handleTimeout() {
   const scenario = state.queue[state.index];
   if (!scenario || state.screen !== "play") return;
-  const lost = state.mode === "endless" ? state.stackBtc : scenario.stakeBtc;
+  const lost = state.mode === "endless" ? state.stackBtc : Math.min(scenario.stakeBtc, state.stackBtc);
   state.stackBtc = Math.max(0, +(state.stackBtc - lost).toFixed(8));
   state.lastOutcome = {
     survived: false,
@@ -113,7 +114,8 @@ function handleTimeout() {
 
 function loadStats() {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") || {};
+    const v = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
   } catch {
     return {};
   }
@@ -206,6 +208,7 @@ function finishRun() {
 }
 
 function handleAction(actionId) {
+  if (state.screen !== "play") return;
   const scenario = state.queue[state.index];
   const action = scenario.actions.find((a) => a.id === actionId);
   if (!action) return;
@@ -220,7 +223,10 @@ function handleAction(actionId) {
   stopTimer();
   const outcome = evaluateAction(scenario, action, [...state.selectedUtxos]);
   // Endless Mode = Sudden Death: ONE wrong call drains the entire stack!
-  const actualLoss = !outcome.survived && state.mode === "endless" ? state.stackBtc : outcome.lostBtc;
+  const actualLoss = Math.min(
+    state.stackBtc,
+    !outcome.survived && state.mode === "endless" ? state.stackBtc : outcome.lostBtc
+  );
   state.stackBtc = Math.max(0, +(state.stackBtc - actualLoss).toFixed(8));
   state.lastOutcome = { ...outcome, lostBtc: actualLoss, scenario };
   state.results.push({ scenario, survived: outcome.survived, lostBtc: actualLoss });
@@ -337,7 +343,7 @@ function renderHome() {
   const dailyNum = getDayNumber();
   return `
     <section class="panel hero">
-      <img class="hero-logo" src="./icon-192.png?v=19" alt="DON'T GET REKT shield logo" width="96" height="96" />
+      <img class="hero-logo" src="./icon-192.png?v=20" alt="DON'T GET REKT shield logo" width="96" height="96" />
       <div class="eyebrow">ENTROPY-GENERATED BITCOIN SURVIVAL · ZERO TRACKING</div>
       <h1>DON'T GET <span class="accent-red">REKT</span></h1>
       <p class="lead">
@@ -513,7 +519,7 @@ function renderEvidence(scenario) {
         })
         .join("")}
         </div>
-        <div id="utxo-warning" class="hint-warn"></div>
+        <div id="utxo-warning" class="hint-warn" role="alert"></div>
       </div>
     `;
   }
@@ -728,7 +734,7 @@ function renderSummary() {
         <a class="btn btn-secondary" href="${xUrl}" target="_blank" rel="noopener noreferrer">Post on X →</a>
         <button class="btn btn-secondary" id="download-png" type="button">⬇ Save PNG Card</button>
       </div>
-      <div id="copy-feedback" class="hint-ok"></div>
+      <div id="copy-feedback" class="hint-ok" role="status" aria-live="polite"></div>
 
       <div class="breakdown-list">
         ${state.results
@@ -795,7 +801,11 @@ function openModal(kind) {
   const modal = document.getElementById("modal-overlay");
   const body = document.getElementById("modal-body");
   if (!modal || !body) return;
-  state.lastModalTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  if (modal.hidden) {
+    state.lastModalTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }
+  setBackgroundInert(true);
+  queueMicrotask(() => document.getElementById("modal-close")?.focus());
 
   if (kind === "zap") {
     body.innerHTML = `
@@ -872,11 +882,21 @@ function openModal(kind) {
   document.getElementById("copy-ln-pill")?.addEventListener("click", handleCopyLn);
 }
 
+function setBackgroundInert(on) {
+  document.querySelectorAll(".topbar, #app, .footer").forEach((el) => {
+    if (on) el.setAttribute("inert", "");
+    else el.removeAttribute("inert");
+  });
+}
+
 function closeModal() {
   const modal = document.getElementById("modal-overlay");
   if (modal && !modal.hidden) {
     modal.hidden = true;
-    state.lastModalTrigger?.focus?.();
+    setBackgroundInert(false);
+    const t = state.lastModalTrigger;
+    // The trigger may have been replaced by a re-render; fall back to a stable element.
+    (t && t.isConnected ? t : document.getElementById("nav-home"))?.focus?.();
     state.lastModalTrigger = null;
   }
 }
@@ -885,12 +905,28 @@ function render() {
   const root = document.getElementById("app");
   if (!root) return;
 
+  const prev = document.activeElement;
+  const prevKey = prev && root.contains(prev) ? (prev.id ? `#${prev.id}` : prev.dataset?.utxo ? `[data-utxo="${prev.dataset.utxo}"]` : "") : "";
+  const prevScreen = root.dataset.screen;
+  root.dataset.screen = state.screen;
+
   if (state.screen === "home") root.innerHTML = renderHome();
   else if (state.screen === "play") root.innerHTML = renderPlay();
   else if (state.screen === "debrief") root.innerHTML = renderDebrief();
   else if (state.screen === "summary") root.innerHTML = renderSummary();
 
   bindEvents();
+
+  if (prevKey && prevScreen === state.screen) {
+    try {
+      root.querySelector(prevKey)?.focus({ preventScroll: true });
+    } catch {
+      /* ignore invalid selectors */
+    }
+  } else if (prevScreen && prevScreen !== state.screen) {
+    root.setAttribute("tabindex", "-1");
+    root.focus({ preventScroll: true });
+  }
 
   if (state.screen === "summary") {
     const canvas = document.getElementById("scorecard-canvas");
@@ -915,7 +951,7 @@ function bindEvents() {
     btn.addEventListener("click", () => handleAction(btn.dataset.action));
   });
 
-  document.querySelectorAll("[data-open-modal]").forEach((btn) => {
+  document.getElementById("app")?.querySelectorAll("[data-open-modal]").forEach((btn) => {
     btn.addEventListener("click", () => {
       sfx.click();
       openModal(btn.dataset.openModal);
@@ -1018,8 +1054,12 @@ function bindEvents() {
 
 function initChrome() {
   const unlockOnce = () => sfx.unlock();
-  document.addEventListener("pointerdown", unlockOnce, { once: true, passive: true });
-  document.addEventListener("keydown", unlockOnce, { once: true, passive: true });
+  ["pointerdown", "touchend", "click", "keydown"].forEach((evt) =>
+    document.addEventListener(evt, unlockOnce, { passive: true })
+  );
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) sfx.unlock();
+  });
 
   const homeBtn = document.getElementById("nav-home");
   if (homeBtn) {
@@ -1050,6 +1090,13 @@ function initChrome() {
       if (!muted && sfx.chaosEnabled && state.screen === "play") sfx.startChaos();
     });
   }
+
+  document.querySelectorAll(".footer [data-open-modal]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      sfx.click();
+      openModal(btn.dataset.openModal);
+    });
+  });
 
   document.getElementById("btn-zap-top")?.addEventListener("click", () => {
     sfx.click();
