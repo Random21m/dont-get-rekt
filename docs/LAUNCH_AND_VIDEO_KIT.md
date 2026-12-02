@@ -3,7 +3,7 @@
 **Live URL:** https://random21m.github.io/dont-get-rekt/
 **GitHub Repo:** https://github.com/Random21m/dont-get-rekt
 **Tour GIF to attach to posts:** `docs/dont-get-rekt-tour.gif` (or your downloaded `1200×630` PNG scorecard!)
-**Support Lightning Address:** `npub1t5nvfnlmegsqkqegcpnyek4qf4fc2f2gx2t4lm88h2kq22plpmxqdhgpa9@npub.cash`
+**Support Lightning Address:** `random21m@breez.cash`
 
 ---
 
