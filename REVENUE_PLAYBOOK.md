@@ -28,7 +28,7 @@ Open `src/config.js` and replace the URLs inside `SITE_CONFIG.remedies` with you
      >
      > Daily #1: 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 10/10
      > Zero tracking. Zero accounts. Bet you can't beat it → https://random21m.github.io/dont-get-rekt/
-   * **Nostr** — same post with `#bitcoin #selfcustody #grownostr` (plus your Lightning address `npub1t5nvfnlmegsqkqegcpnyek4qf4fc2f2gx2t4lm88h2kq22plpmxqdhgpa9@npub.cash` for zaps).
+   * **Nostr** — same post with `#bitcoin #selfcustody #grownostr` (plus your Lightning address `random21m@breez.cash` for zaps).
    * **Stacker News** — submit under `~bitcoin` or `~tech` (Bitcoiners love hands-on security tools and zap generously).
    * **r/Bitcoin** — frame it as *"I built a free, offline game to practice spotting Bitcoin scams, clipboard hijacks, and bad change outputs before risking real sats."*
 
@@ -42,7 +42,7 @@ Once you have a few thousand plays or a viral thread, DM 5–10 Bitcoin-only har
 
 > Hey [Name] — I built DON'T GET REKT (https://random21m.github.io/dont-get-rekt/), a free open-source Bitcoin self-custody game where people practice spotting clipboard malware, bad change outputs, and multisig fire recovery. We gifted our founding FOSS slot to SeedSigner and had [X] players this week. Want to claim an open Scenario Sponsor slot (250k sats/mo) or Title Sponsor slot (750k sats/mo)? No ad pixels, just a clean link on the title/summary banner and matching debrief screens.
 
-When someone pays your Lightning address (`npub1t5nvfnlmegsqkqegcpnyek4qf4fc2f2gx2t4lm88h2kq22plpmxqdhgpa9@npub.cash`), append a new object to `SITE_CONFIG.sponsors` in `src/config.js` (add `debriefCategories` or `debriefRemedyKeys` to feature them on specific debrief cards too), commit, and push—done in 30 seconds.
+When someone pays your Lightning address (`random21m@breez.cash`), append a new object to `SITE_CONFIG.sponsors` in `src/config.js` (add `debriefCategories` or `debriefRemedyKeys` to feature them on specific debrief cards too), commit, and push—done in 30 seconds.
 
 ---
 

@@ -57,9 +57,9 @@ DON'T GET REKT is free and stays free. If it sharpened your self-custody instinc
 
 <img src="support-qr.svg" alt="QR code for the Lightning address below" width="220">
 
-`npub1t5nvfnlmegsqkqegcpnyek4qf4fc2f2gx2t4lm88h2kq22plpmxqdhgpa9@npub.cash`
+`random21m@breez.cash`
 
-*(An npub.cash Lightning address: scan the QR code or paste the address into any Lightning wallet.)*
+*(A breez.cash Lightning address: scan the QR code or paste the address into any Lightning wallet.)*
 
 You can also support DON'T GET REKT by picking up a **[BitBox02 hardware wallet](https://shop.bitbox.swiss/?ref=bnlrxbhz)** *(referral link)* — Swiss-made, open-source Bitcoin hardware security.
 

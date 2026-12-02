@@ -810,7 +810,7 @@ function openModal(kind) {
   if (kind === "zap") {
     body.innerHTML = `
       <h3 id="modal-title">⚡ Support DON'T GET REKT</h3>
-      <p>100% free, open-source, zero tracking. Scan with any Lightning wallet or copy the npub.cash address below:</p>
+      <p>100% free, open-source, zero tracking. Scan with any Lightning wallet or copy the Lightning address below:</p>
       <div class="support-qr-wrap">
         <img src="${esc(SITE_CONFIG.supportQrPath)}" alt="Lightning support QR code" width="210" height="210" />
       </div>
