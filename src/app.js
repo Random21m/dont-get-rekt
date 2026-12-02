@@ -178,10 +178,18 @@ function handleTimeout() {
   scrollToTop();
 }
 
+// stored numbers are shown inside HTML: only ever hand back whole numbers, whatever the saved value looks like
+const count = (x) => Math.max(0, Math.floor(Number(x)) || 0);
 function loadStats() {
   try {
     const v = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+    if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+    return {
+      ...v,
+      runs: count(v.runs), bestStack: Number.isFinite(Number(v.bestStack)) ? Number(v.bestStack) : 0, bestEndless: count(v.bestEndless),
+      dailyStreak: count(v.dailyStreak), lastDailyDay: count(v.lastDailyDay), prevDailyDay: count(v.prevDailyDay),
+      lastDailyScore: /^\d{1,3}\/\d{1,3}$/.test(String(v.lastDailyScore)) ? String(v.lastDailyScore) : "",
+    };
   } catch {
     return {};
   }

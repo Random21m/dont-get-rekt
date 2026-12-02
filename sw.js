@@ -1,8 +1,9 @@
-const CACHE = "dont-get-rekt-v22";
+const CACHE = "dont-get-rekt-v23";
 const ASSETS = [
   "./",
   "./index.html",
   "./style.css",
+  "./theme-init.js",
   "./icon.svg",
   "./icon-192.png",
   "./icon-512.png",
