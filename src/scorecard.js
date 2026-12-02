@@ -7,16 +7,16 @@ import { SITE_CONFIG } from "./config.js";
 
 export function getRank(survivedCount, totalCount, mode = "daily") {
   if (mode === "endless") {
-    if (survivedCount >= 15) return { title: "CYPHERPUNK LEGEND", badge: `${survivedCount} SURVIVED`, color: "#38d996" };
-    if (survivedCount >= 8) return { title: "SOVEREIGN CITADEL", badge: `${survivedCount} SURVIVED`, color: "#f7931a" };
-    if (survivedCount >= 4) return { title: "HARDENED HODLER", badge: `${survivedCount} SURVIVED`, color: "#f2c94c" };
-    return { title: "REKT EARLY", badge: `${survivedCount} SURVIVED`, color: "#ff4d5a" };
+    if (survivedCount >= 15) return { title: "CYPHERPUNK LEGEND", badge: `${survivedCount} SURVIVED`, color: "#48c774", tone: "green" };
+    if (survivedCount >= 8) return { title: "SOVEREIGN CITADEL", badge: `${survivedCount} SURVIVED`, color: "#e59b47", tone: "amber" };
+    if (survivedCount >= 4) return { title: "HARDENED HODLER", badge: `${survivedCount} SURVIVED`, color: "#e2b64b", tone: "gold" };
+    return { title: "REKT EARLY", badge: `${survivedCount} SURVIVED`, color: "#e5655d", tone: "red" };
   }
   const ratio = totalCount > 0 ? survivedCount / totalCount : 0;
-  if (ratio === 1) return { title: "SOVEREIGN CITADEL", badge: "UNREKTABLE", color: "#38d996" };
-  if (ratio >= 0.75) return { title: "HARDENED HODLER", badge: "STRONG", color: "#f7931a" };
-  if (ratio >= 0.5) return { title: "BATTLE-SCARRED", badge: "NEEDS DRILLS", color: "#f2c94c" };
-  return { title: "TOTALED / REKT", badge: "NGMI (YET)", color: "#ff4d5a" };
+  if (ratio === 1) return { title: "SOVEREIGN CITADEL", badge: "UNREKTABLE", color: "#48c774", tone: "green" };
+  if (ratio >= 0.75) return { title: "HARDENED HODLER", badge: "STRONG", color: "#e59b47", tone: "amber" };
+  if (ratio >= 0.5) return { title: "BATTLE-SCARRED", badge: "NEEDS DRILLS", color: "#e2b64b", tone: "gold" };
+  return { title: "TOTALED / REKT", badge: "NGMI (YET)", color: "#e5655d", tone: "red" };
 }
 
 export function buildShareText({ mode, dayNum, results, finalStackBtc, startingStackBtc }) {
@@ -48,6 +48,18 @@ export function buildShareText({ mode, dayNum, results, finalStackBtc, startingS
   ].join("\n");
 }
 
+function fillRoundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+  ctx.fill();
+}
+
+function strokeRoundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+  ctx.stroke();
+}
+
 export function renderScorecardCanvas(canvas, { mode, dayNum, results, finalStackBtc, startingStackBtc }) {
   const w = 1200;
   const h = 630;
@@ -58,97 +70,112 @@ export function renderScorecardCanvas(canvas, { mode, dayNum, results, finalStac
   const survived = results.filter((r) => r.survived).length;
   const total = results.length;
   const rank = getRank(survived, total, mode);
+  const sans = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif';
 
-  ctx.fillStyle = "#0b0d10";
+  // Soft studio charcoal backdrop (no pitch black, no grid lines)
+  const bgGrad = ctx.createRadialGradient(w * 0.5, 0, 40, w * 0.5, h * 0.4, w * 0.75);
+  bgGrad.addColorStop(0, "#26282f");
+  bgGrad.addColorStop(0.55, "#1b1c21");
+  bgGrad.addColorStop(1, "#141519");
+  ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, w, h);
 
-  ctx.strokeStyle = "rgba(255,255,255,0.035)";
-  ctx.lineWidth = 1;
-  for (let x = 0; x < w; x += 40) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, h);
-    ctx.stroke();
-  }
-  for (let y = 0; y < h; y += 40) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(w, y);
-    ctx.stroke();
-  }
+  // Elevated inner surface card
+  ctx.fillStyle = "rgba(255, 255, 255, 0.035)";
+  fillRoundRect(ctx, 32, 32, w - 64, h - 64, 28);
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.09)";
+  ctx.lineWidth = 1.5;
+  strokeRoundRect(ctx, 32, 32, w - 64, h - 64, 28);
 
-  ctx.strokeStyle = rank.color;
-  ctx.lineWidth = 4;
-  ctx.strokeRect(24, 24, w - 48, h - 48);
+  // Header eyebrow
+  ctx.fillStyle = "#e59b47";
+  ctx.font = `600 22px ${sans}`;
+  ctx.fillText("Don't Get Rekt  ·  Self-Custody Report Card", 72, 92, w - 144);
 
-  ctx.fillStyle = "#f7931a";
-  ctx.font = "bold 28px monospace";
-  ctx.fillText("₿ DON'T GET REKT // SELF-CUSTODY REPORT CARD", 64, 92, w - 128);
-
-  ctx.fillStyle = "#9aa4b2";
-  ctx.font = "22px monospace";
   const modeLabel =
     mode === "daily"
-      ? `DAILY GAUNTLET #${dayNum}`
+      ? `Daily Gauntlet #${dayNum}`
       : mode === "endless"
-        ? `ENDLESS SURVIVAL MODE (${total} ROUNDS)`
-        : "14-CRISIS FULL DRILL";
-  ctx.fillText(modeLabel, 64, 130, w - 128);
+        ? `Endless Survival Mode (${total} ${total === 1 ? "Round" : "Rounds"})`
+        : "14-Crisis Full Drill";
+  ctx.fillStyle = "#9898a2";
+  ctx.font = `500 20px ${sans}`;
+  ctx.fillText(modeLabel, 72, 124, w - 144);
 
+  // Rank headline
   ctx.fillStyle = rank.color;
-  ctx.font = "bold 62px monospace";
-  ctx.fillText(rank.title, 64, 224, w - 128);
+  ctx.font = `700 56px ${sans}`;
+  ctx.fillText(rank.title, 72, 206, w - 144);
 
-  ctx.fillStyle = "#eef2f6";
-  ctx.font = "bold 34px monospace";
+  // Key stats line
+  ctx.fillStyle = "#ececf0";
+  ctx.font = `600 28px ${sans}`;
   ctx.fillText(
-    `SURVIVED: ${survived}/${total}   ·   STACK KEPT: ${finalStackBtc.toFixed(2)} / ${startingStackBtc.toFixed(2)} BTC`,
-    64,
-    284,
-    w - 128
+    `Survived ${survived} / ${total}   ·   Stack Kept: ${finalStackBtc.toFixed(2)} / ${startingStackBtc.toFixed(2)} BTC`,
+    72,
+    256,
+    w - 144
   );
 
-  // Up to 16 crisp tiles in one row
+  // Up to 16 soft rounded status tiles
   const visible = results.slice(0, 16);
-  const tileSize = visible.length > 10 ? 48 : 60;
-  const gap = visible.length > 10 ? 10 : 14;
+  const tileSize = visible.length > 10 ? 46 : 56;
+  const gap = visible.length > 10 ? 10 : 12;
   visible.forEach((r, i) => {
-    const x = 64 + i * (tileSize + gap);
-    const y = 320;
-    ctx.fillStyle = r.survived ? "#163d2d" : "#44171d";
-    ctx.fillRect(x, y, tileSize, tileSize);
-    ctx.strokeStyle = r.survived ? "#38d996" : "#ff4d5a";
-    ctx.lineWidth = 3;
-    ctx.strokeRect(x, y, tileSize, tileSize);
+    const x = 72 + i * (tileSize + gap);
+    const y = 292;
+    ctx.fillStyle = r.survived ? "rgba(72, 199, 116, 0.16)" : "rgba(229, 101, 93, 0.16)";
+    fillRoundRect(ctx, x, y, tileSize, tileSize, 13);
+    ctx.strokeStyle = r.survived ? "rgba(72, 199, 116, 0.45)" : "rgba(229, 101, 93, 0.45)";
+    ctx.lineWidth = 1.5;
+    strokeRoundRect(ctx, x, y, tileSize, tileSize, 13);
 
-    ctx.fillStyle = r.survived ? "#38d996" : "#ff4d5a";
-    ctx.font = `bold ${visible.length > 10 ? 26 : 32}px monospace`;
-    ctx.fillText(r.survived ? "✓" : "✗", x + (visible.length > 10 ? 14 : 18), y + (visible.length > 10 ? 34 : 42));
+    ctx.fillStyle = r.survived ? "#48c774" : "#f0857e";
+    ctx.font = `700 ${visible.length > 10 ? 22 : 26}px ${sans}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(r.survived ? "✓" : "✕", x + tileSize / 2, y + tileSize / 2 + 1);
   });
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+
   if (results.length > 16) {
-    const extraX = 64 + 16 * (tileSize + gap) + 6;
-    ctx.fillStyle = "#9aa4b2";
-    ctx.font = "bold 24px monospace";
-    ctx.fillText(`+${results.length - 16}`, extraX, 353, w - extraX - 48);
+    const extraX = 72 + 16 * (tileSize + gap) + 6;
+    ctx.fillStyle = "#9898a2";
+    ctx.font = `600 22px ${sans}`;
+    ctx.fillText(`+${results.length - 16}`, extraX, 326, w - extraX - 64);
   }
 
-  // Recent 10 breakdown lines in 2 columns
-  ctx.font = "19px monospace";
+  // Subtle divider
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(72, 376);
+  ctx.lineTo(w - 72, 376);
+  ctx.stroke();
+
+  // Recent 10 breakdown lines in 2 clean columns
+  ctx.font = `500 18px ${sans}`;
   const recent = results.slice(-10);
   recent.slice(0, 5).forEach((r, idx) => {
-    ctx.fillStyle = r.survived ? "#38d996" : "#ff4d5a";
-    const status = r.survived ? "[OK]  " : "[REKT]";
-    ctx.fillText(`${status} ${r.scenario.title}`, 64, 424 + idx * 27, 520);
+    const y = 412 + idx * 28;
+    ctx.fillStyle = r.survived ? "#48c774" : "#f0857e";
+    ctx.fillText(r.survived ? "✓" : "✕", 72, y);
+    ctx.fillStyle = "#d4d4dc";
+    ctx.fillText(r.scenario.title, 98, y, 490);
   });
   if (recent.length > 5) {
     recent.slice(5, 10).forEach((r, idx) => {
-      ctx.fillStyle = r.survived ? "#38d996" : "#ff4d5a";
-      const status = r.survived ? "[OK]  " : "[REKT]";
-      ctx.fillText(`${status} ${r.scenario.title}`, 610, 424 + idx * 27, 520);
+      const y = 412 + idx * 28;
+      ctx.fillStyle = r.survived ? "#48c774" : "#f0857e";
+      ctx.fillText(r.survived ? "✓" : "✕", 620, y);
+      ctx.fillStyle = "#d4d4dc";
+      ctx.fillText(r.scenario.title, 646, y, 480);
     });
   }
 
-  ctx.fillStyle = "#9aa4b2";
-  ctx.font = "20px monospace";
-  ctx.fillText(`PLAY FREE (OFFLINE · NO TRACKING): ${SITE_CONFIG.shareUrl}`, 64, 580, w - 128);
+  // Quiet footer
+  ctx.fillStyle = "#8e8e98";
+  ctx.font = `500 18px ${sans}`;
+  ctx.fillText(`Play free · Offline · Zero tracking · ${SITE_CONFIG.shareUrl}`, 72, 574, w - 144);
 }
