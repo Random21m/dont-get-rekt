@@ -1,5 +1,5 @@
-import { SITE_CONFIG } from "./config.js?v=20";
-import { sfx } from "./audio.js?v=20";
+import { SITE_CONFIG } from "./config.js?v=21";
+import { sfx } from "./audio.js?v=21";
 import {
   STARTING_STACK_BTC,
   FIELD_GUIDE_TOPICS,
@@ -8,9 +8,41 @@ import {
   generateNextEndlessCrisis,
   evaluateAction,
 } from "./scenarios.js";
-import { buildShareText, getRank, renderScorecardCanvas } from "./scorecard.js?v=20";
+import { buildShareText, getRank, renderScorecardCanvas } from "./scorecard.js?v=21";
 
 const STORAGE_KEY = "dont_get_rekt_stats_v2";
+const THEME_STORAGE_KEY = "dont_get_rekt_theme";
+
+const ICONS = {
+  play: '<svg class="sf-icon sf-icon-sm" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5z"/></svg>',
+  infinity: '<svg class="sf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z"/></svg>',
+  layers: '<svg class="sf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>',
+  clock: '<svg class="sf-icon sf-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>',
+  wave: '<svg class="sf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h3l2.5-6 4 12 3-8 2 2H22"/></svg>',
+  volOn: '<svg class="sf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>',
+  volOff: '<svg class="sf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>',
+  sun: '<svg class="sf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2.5 12h2M19.5 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>',
+  moon: '<svg class="sf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+  zap: '<svg class="sf-icon sf-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+  shield: '<svg class="sf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l7.5 3.2v6.1c0 5-3.2 8.7-7.5 10.2-4.3-1.5-7.5-5.2-7.5-10.2V5.7L12 2.5z"/></svg>',
+  key: '<svg class="sf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5l3 3L22 7l-3-3"/></svg>',
+  award: '<svg class="sf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="5.5"/><path d="M8.5 13.5L7 22l5-3 5 3-1.5-8.5"/></svg>',
+  device: '<svg class="sf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><line x1="9" y1="6" x2="15" y2="6"/><circle cx="12" cy="17.5" r="1"/></svg>',
+  grid: '<svg class="sf-icon sf-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
+  info: '<svg class="sf-icon sf-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
+  check: '<svg class="sf-icon sf-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>',
+  x: '<svg class="sf-icon sf-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+  copy: '<svg class="sf-icon sf-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2.5"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+  download: '<svg class="sf-icon sf-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+  flag: '<svg class="sf-icon sf-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>',
+};
+
+const RANK_COLOR_VAR = {
+  green: "var(--green)",
+  amber: "var(--accent-text)",
+  gold: "var(--amber)",
+  red: "var(--red-text)",
+};
 
 const state = {
   screen: "home", // home | play | debrief | summary
@@ -31,6 +63,34 @@ const state = {
   lastModalTrigger: null,
 };
 
+function isDarkEffective() {
+  const explicit = document.documentElement.dataset.theme;
+  if (explicit === "dark") return true;
+  if (explicit === "light") return false;
+  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
+}
+
+function syncThemeUi() {
+  const btn = document.getElementById("btn-theme");
+  if (!btn) return;
+  const dark = isDarkEffective();
+  btn.innerHTML = dark ? ICONS.sun : ICONS.moon;
+  const label = dark ? "Switch to light appearance" : "Switch to dark appearance";
+  btn.setAttribute("aria-label", label);
+  btn.setAttribute("title", label);
+}
+
+function toggleTheme() {
+  const next = isDarkEffective() ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, next);
+  } catch {
+    // Ignore storage restrictions
+  }
+  syncThemeUi();
+}
+
 function getBaseTimeLeft() {
   return state.mode === "endless" ? Math.max(8, 15 - Math.floor(state.index / 2)) : 15;
 }
@@ -50,7 +110,7 @@ function stopTimer() {
 function syncChaosUi() {
   const topBtn = document.getElementById("btn-chaos-top");
   if (topBtn) {
-    topBtn.textContent = sfx.chaosEnabled ? "🌪 Chaos: ON" : "🌪 Chaos: OFF";
+    topBtn.innerHTML = `${ICONS.wave}<span class="chaos-label">${sfx.chaosEnabled ? "Chaos: On" : "Chaos: Off"}</span>`;
     topBtn.classList.toggle("chaos-on", sfx.chaosEnabled);
     topBtn.setAttribute("aria-pressed", String(sfx.chaosEnabled));
   }
@@ -58,9 +118,15 @@ function syncChaosUi() {
   if (homeChk) homeChk.checked = sfx.chaosEnabled;
   const muteBtn = document.getElementById("btn-mute");
   if (muteBtn) {
-    muteBtn.textContent = sfx.muted ? "🔇" : "🔊";
-    muteBtn.setAttribute("aria-label", sfx.muted ? "Unmute sound" : "Mute sound");
+    muteBtn.innerHTML = sfx.muted ? ICONS.volOff : ICONS.volOn;
+    const label = sfx.muted ? "Unmute sound" : "Mute sound";
+    muteBtn.setAttribute("aria-label", label);
+    muteBtn.setAttribute("title", label);
   }
+}
+
+function renderClockContent(secs) {
+  return `${ICONS.clock}<span>${secs}s</span>`;
 }
 
 function startTimerIfPanic() {
@@ -73,14 +139,14 @@ function startTimerIfPanic() {
   state.timeLeft = getBaseTimeLeft();
   const initialEl = document.getElementById("panic-clock");
   if (initialEl) {
-    initialEl.textContent = `⏱ ${state.timeLeft}s`;
+    initialEl.innerHTML = renderClockContent(state.timeLeft);
     initialEl.classList.toggle("clock-urgent", state.timeLeft <= 5);
   }
   state.timerId = setInterval(() => {
     state.timeLeft -= 1;
     const el = document.getElementById("panic-clock");
     if (el) {
-      el.textContent = `⏱ ${state.timeLeft}s`;
+      el.innerHTML = renderClockContent(state.timeLeft);
       if (state.timeLeft <= 5) {
         el.classList.add("clock-urgent");
         sfx.tickUrgent(state.timeLeft);
@@ -343,35 +409,43 @@ function renderHome() {
   const dailyNum = getDayNumber();
   return `
     <section class="panel hero">
-      <img class="hero-logo" src="./icon-192.png?v=20" alt="DON'T GET REKT shield logo" width="96" height="96" />
-      <div class="eyebrow">ENTROPY-GENERATED BITCOIN SURVIVAL · ZERO TRACKING</div>
-      <h1>DON'T GET <span class="accent-red">REKT</span></h1>
+      <img class="hero-logo" src="./icon-192.png?v=21" alt="Don't Get Rekt shield logo" width="84" height="84" />
+      <div class="eyebrow">Bitcoin Self-Custody Simulator · Offline · Zero Tracking</div>
+      <h1>Don't Get <span class="accent-soft">Rekt</span></h1>
       <p class="lead">
-        You start with <strong>2.10 BTC</strong> (simulated). Every run uses fresh CSPRNG addresses,
+        Start with <strong>2.10 BTC</strong> (simulated). Every run generates fresh CSPRNG addresses,
         hashes, fees, and UTXOs—mixing <strong>real attacks</strong> with <strong>clean transactions</strong>.
-        Inspect carefully: blindly clicking Reject fails too!
+        Inspect carefully: blindly rejecting fails too.
       </p>
 
       <div class="cta-row">
         <button class="btn btn-primary" data-start="daily" type="button">
-          ▶ Daily Gauntlet #${dailyNum} <span class="btn-sub" id="daily-clock-sub">${state.panicMode ? "10 Crises · 15s Clock" : "10 Crises · Untimed"}</span>
+          ${ICONS.play}
+          <span>Daily Gauntlet #${dailyNum}</span>
+          <span class="btn-sub" id="daily-clock-sub">${state.panicMode ? "10 Crises · 15s" : "10 Crises · Untimed"}</span>
         </button>
         <button class="btn btn-endless" data-start="endless" type="button">
-          ♾️ Sudden Death Endless <span class="btn-sub">1 Mistake = Wiped</span>
+          ${ICONS.infinity}
+          <span>Sudden Death Endless</span>
+          <span class="btn-sub">1 Mistake = Wiped</span>
         </button>
         <button class="btn btn-secondary" data-start="drill" type="button">
-          14-Crisis Full Drill <span class="btn-sub">All 14 Vectors</span>
+          ${ICONS.layers}
+          <span>14-Crisis Full Drill</span>
+          <span class="btn-sub">All 14 Vectors</span>
         </button>
       </div>
 
       <div class="toggle-row">
         <label class="panic-toggle">
           <input type="checkbox" id="toggle-panic" ${state.panicMode ? "checked" : ""} />
-          <span>⏱ <strong>Live Clock</strong> (15s → 8s)</span>
+          <span class="switch-track" aria-hidden="true"></span>
+          <span><strong>Live Clock</strong> (15s → 8s)</span>
         </label>
         <label class="panic-toggle">
           <input type="checkbox" id="toggle-chaos" ${sfx.chaosEnabled ? "checked" : ""} />
-          <span>🌪 <strong>Chaos Noise</strong> (static, pings & heartbeat)</span>
+          <span class="switch-track" aria-hidden="true"></span>
+          <span><strong>Chaos Noise</strong> (pings &amp; heartbeat)</span>
         </label>
       </div>
 
@@ -383,7 +457,7 @@ function renderHome() {
              </div>`
       : `<div class="stats-strip">
                <span>CSPRNG Entropy</span>
-               <span>Attack OR Legit</span>
+               <span>Attack or Legit</span>
                <span>Zero Real Keys</span>
              </div>`
     }
@@ -391,26 +465,29 @@ function renderHome() {
 
     <section class="grid-3">
       <article class="mini-card">
-        <h3>1. Seedphrase-Grade Random</h3>
+        <div class="mini-card-icon">${ICONS.key}</div>
+        <h3>Seedphrase-Grade Random</h3>
         <p>Every run generates brand-new Bech32 addresses, 64-char SHA-256 hashes, hardware outputs, and Lightning invoices.</p>
       </article>
       <article class="mini-card">
-        <h3>2. Real Traps & Clean Txs</h3>
-        <p>Buttons are neutral and shuffled. Some screens are traps; some are 100% legit. Inspect—don't guess!</p>
+        <div class="mini-card-icon">${ICONS.shield}</div>
+        <h3>Real Traps &amp; Clean Txs</h3>
+        <p>Buttons are neutral and shuffled. Some screens are traps; some are 100% legit. Inspect carefully—don't guess.</p>
       </article>
       <article class="mini-card">
-        <h3>3. Flex Your Streak</h3>
-        <p>Share your Daily 🟩🟥 grid or Endless Survival PNG Report Card on X & Nostr.</p>
+        <div class="mini-card-icon">${ICONS.award}</div>
+        <h3>Share Your Streak</h3>
+        <p>Export your Daily scorecard or Endless Survival PNG Report Card for X &amp; Nostr with one click.</p>
       </article>
     </section>
 
     ${renderSponsorBar()}
 
     <section class="panel guide-section" aria-label="Bitcoin Self-Custody Field Guide">
-      <div class="eyebrow">FREE SELF-CUSTODY FIELD GUIDE</div>
+      <div class="eyebrow">Self-Custody Field Guide</div>
       <h2>How Normal People Lose Bitcoin — And How To Stay Safe</h2>
       <p class="muted">
-        Every procedural and situational crisis in <strong>DON'T GET REKT</strong> is modeled on real-world attacks.
+        Every procedural and situational crisis in <strong>Don't Get Rekt</strong> is modeled on real-world attacks.
       </p>
       <div class="guide-grid">
         ${FIELD_GUIDE_TOPICS.map(
@@ -444,7 +521,8 @@ function renderEvidence(scenario) {
         </div>
         <div class="evidence-tools">
           <button class="btn-tiny" id="toggle-diff" type="button">
-            ${state.diffRevealed ? "Continuous String" : "⌗ Group by 4 Chars"}
+            ${ICONS.grid}
+            <span>${state.diffRevealed ? "Continuous String" : "Group by 4 Chars"}</span>
           </button>
           <span class="hint">${esc(ev.hint)}</span>
         </div>
@@ -470,9 +548,10 @@ function renderEvidence(scenario) {
           .map((l) => `<div class="mock-row"><span>${esc(l.k)}</span><code>${esc(l.v)}</code></div>`)
           .join("")
         : `<div class="hw-locked">
-                     <p>Device waiting for verification...</p>
-                     <button class="btn btn-secondary" id="inspect-hw" type="button">
-                       📟 Look at Hardware Signer Screen
+                     <p>Device waiting for verification…</p>
+                     <button class="btn btn-secondary btn-sm" id="inspect-hw" type="button">
+                       ${ICONS.device}
+                       <span>Look at Hardware Signer Screen</span>
                      </button>
                    </div>`
       }
@@ -490,7 +569,7 @@ function renderEvidence(scenario) {
           <span class="badge-muted">${esc(ev.badge)}</span>
         </div>
         ${ev.messages.map((m) => `<div class="chat-bubble">${esc(m)}</div>`).join("")}
-        <div class="status-note">💡 ${esc(ev.statusNote)}</div>
+        <div class="status-note">${ICONS.info}<span>${esc(ev.statusNote)}</span></div>
       </div>
     `;
   }
@@ -601,9 +680,10 @@ function renderPlay() {
         <span class="pip-row" aria-hidden="true">${renderHudPips()}</span>
       </div>
       <div class="hud-right">
-        ${state.panicMode ? `<span id="panic-clock" class="clock-pill ${state.timeLeft <= 5 ? "clock-urgent" : ""}">⏱ ${state.timeLeft}s</span>` : ""}
+        ${state.panicMode ? `<span id="panic-clock" class="clock-pill ${state.timeLeft <= 5 ? "clock-urgent" : ""}">${renderClockContent(state.timeLeft)}</span>` : ""}
         <div class="stack-pill ${state.stackBtc <= 0.6 ? "stack-hurt" : ""}">
-          STACK: <strong>${state.stackBtc.toFixed(2)} BTC</strong>
+          <span>Stack</span>
+          <strong>${state.stackBtc.toFixed(2)} BTC</strong>
         </div>
       </div>
     </div>
@@ -612,7 +692,7 @@ function renderPlay() {
     <section class="panel scenario-card">
       <div class="scenario-top">
         <span class="cat-badge">${esc(scenario.category)}</span>
-        <span class="stake-badge">STAKES: UP TO ${scenario.stakeBtc.toFixed(2)} BTC</span>
+        <span class="stake-badge">At stake: up to ${scenario.stakeBtc.toFixed(2)} BTC</span>
       </div>
       <h2>${esc(scenario.title)}</h2>
       <p class="brief">${esc(scenario.brief)}</p>
@@ -648,12 +728,15 @@ function renderDebrief() {
         <strong>${isEndless ? `Round ${state.index + 1}` : `${state.index + 1} / ${state.queue.length}`}</strong>
       </div>
       <div class="stack-pill ${out.survived ? "" : "stack-hurt"}">
-        STACK: <strong>${state.stackBtc.toFixed(2)} BTC</strong>
+        <span>Stack</span>
+        <strong>${state.stackBtc.toFixed(2)} BTC</strong>
       </div>
     </div>
 
     <section class="panel debrief-card ${out.survived ? "debrief-ok" : "debrief-bad"}">
-      <div class="outcome-pill">${out.survived ? "✓ RIGHT CALL — STACK INTACT" : `✗ LOST ${out.lostBtc.toFixed(2)} BTC`
+      <div class="outcome-pill">${out.survived
+      ? `${ICONS.check}<span>Right Call — Stack Intact</span>`
+      : `${ICONS.x}<span>Lost ${out.lostBtc.toFixed(2)} BTC</span>`
     }</div>
       <h2>${esc(out.title)}</h2>
       <p class="brief">${esc(out.text)}</p>
@@ -662,7 +745,7 @@ function renderDebrief() {
       ? `<div class="remedy-box">
                <div class="remedy-head">
                  <span class="remedy-badge">${esc(remedy.badge)}</span>
-                 <span>REAL-WORLD FIX</span>
+                 <span>Real-World Fix</span>
                </div>
                <div class="remedy-body">
                  <div>
@@ -685,7 +768,8 @@ function renderDebrief() {
         </button>
         ${isEndless && !endlessDead
       ? `<button class="btn btn-secondary" id="cashout-btn" type="button">
-                 🏁 Cash Out & Save Scorecard
+                 ${ICONS.flag}
+                 <span>Cash Out &amp; Save Scorecard</span>
                </button>`
       : ""
     }
@@ -698,6 +782,7 @@ function renderSummary() {
   const survived = state.results.filter((r) => r.survived).length;
   const total = state.results.length;
   const rank = getRank(survived, total, state.mode);
+  const rankColor = RANK_COLOR_VAR[rank.tone] || rank.color;
   const shareText = buildShareText({
     mode: state.mode,
     dayNum: state.dayNum,
@@ -711,28 +796,41 @@ function renderSummary() {
   return `
     <section class="panel summary-card">
       <div class="eyebrow">${state.mode === "daily"
-      ? `DAILY GAUNTLET #${state.dayNum} COMPLETE`
+      ? `Daily Gauntlet #${state.dayNum} Complete`
       : state.mode === "endless"
-        ? "ENDLESS SURVIVAL COMPLETE"
-        : "14-CRISIS DRILL COMPLETE"
+        ? "Endless Survival Complete"
+        : "14-Crisis Drill Complete"
     }</div>
-      <h2 class="rank-title" style="color:${rank.color}">${esc(rank.title)}</h2>
+      <h2 class="rank-title" style="color:${rankColor}">${esc(rank.title)}</h2>
       <div class="summary-metrics">
         <div class="metric"><span>SURVIVED</span><strong>${survived} / ${total}</strong></div>
         <div class="metric"><span>STACK LEFT</span><strong>${state.stackBtc.toFixed(2)} BTC</strong></div>
         <div class="metric"><span>RATING</span><strong>${esc(rank.badge)}</strong></div>
       </div>
 
-      <div class="emoji-grid">${state.results.map((r) => (r.survived ? "🟩" : "🟥")).join(" ")}</div>
+      <div class="result-tiles" aria-label="Round outcomes">
+        ${state.results
+      .map(
+        (r, i) =>
+          `<span class="result-tile ${r.survived ? "result-tile-ok" : "result-tile-bad"}" title="Round ${i + 1}: ${esc(r.scenario.title)}">${r.survived ? "✓" : "✕"}</span>`
+      )
+      .join("")}
+      </div>
 
       <div class="canvas-wrap">
         <canvas id="scorecard-canvas" aria-label="Survival Report Card"></canvas>
       </div>
 
       <div class="cta-row">
-        <button class="btn btn-primary" id="copy-share" type="button">📋 Copy Score for X / Nostr</button>
+        <button class="btn btn-primary" id="copy-share" type="button">
+          ${ICONS.copy}
+          <span>Copy Score for X / Nostr</span>
+        </button>
         <a class="btn btn-secondary" href="${xUrl}" target="_blank" rel="noopener noreferrer">Post on X →</a>
-        <button class="btn btn-secondary" id="download-png" type="button">⬇ Save PNG Card</button>
+        <button class="btn btn-secondary" id="download-png" type="button">
+          ${ICONS.download}
+          <span>Save PNG Card</span>
+        </button>
       </div>
       <div id="copy-feedback" class="hint-ok" role="status" aria-live="polite"></div>
 
@@ -741,7 +839,7 @@ function renderSummary() {
       .map(
         (r, idx) => `
               <div class="breakdown-row">
-                <span class="${r.survived ? "txt-ok" : "txt-bad"}">${r.survived ? "✓" : "✗"}</span>
+                <span class="${r.survived ? "txt-ok" : "txt-bad"}">${r.survived ? "✓" : "✕"}</span>
                 <span>#${idx + 1} ${esc(r.scenario.title)}</span>
                 <span class="muted">${r.survived ? "Defended" : `-${r.lostBtc.toFixed(2)} BTC`}</span>
               </div>
@@ -756,7 +854,7 @@ function renderSummary() {
           <p>Value-4-Value: zap sats directly to <code class="ln-inline" title="${esc(SITE_CONFIG.lightningAddress)}">${renderShortLightningHtml(SITE_CONFIG.lightningAddress)}</code> — no ads, no trackers.</p>
         </div>
         <div class="zap-btns">
-          <button class="btn btn-primary btn-sm" data-open-modal="zap" type="button">⚡ Zap Sats</button>
+          <button class="btn btn-tinted btn-sm" data-open-modal="zap" type="button">${ICONS.zap}<span>Zap Sats</span></button>
           <button class="btn btn-secondary btn-sm" id="play-again" type="button">Play Again</button>
         </div>
       </div>
@@ -785,7 +883,7 @@ function renderLightningBox(addr) {
         title="Click to copy full Lightning address: ${esc(addr)}"
         aria-label="Copy full Lightning address ${esc(addr)}"
       >
-        <span class="ln-pill-icon" aria-hidden="true">⚡</span>
+        <span class="ln-pill-icon" aria-hidden="true">${ICONS.zap}</span>
         <span class="ln-pill-addr">${renderShortLightningHtml(addr)}</span>
         <span class="ln-pill-action" id="ln-pill-action">Copy</span>
       </button>
@@ -809,7 +907,7 @@ function openModal(kind) {
 
   if (kind === "zap") {
     body.innerHTML = `
-      <h3 id="modal-title">⚡ Support DON'T GET REKT</h3>
+      <h3 id="modal-title">Support Don't Get Rekt</h3>
       <p>100% free, open-source, zero tracking. Scan with any Lightning wallet or copy the Lightning address below:</p>
       <div class="support-qr-wrap">
         <img src="${esc(SITE_CONFIG.supportQrPath)}" alt="Lightning support QR code" width="210" height="210" />
@@ -825,7 +923,7 @@ function openModal(kind) {
   } else if (kind === "sponsor") {
     const activeNames = getActiveSponsors().map((s) => s.name).filter(Boolean);
     body.innerHTML = `
-      <h3 id="modal-title">🤝 Sponsor a Self-Custody Level</h3>
+      <h3 id="modal-title">Sponsor a Self-Custody Level</h3>
       <p>Put your Bitcoin-only hardware wallet, backup tool, or service in front of high-intent self-custody learners—with zero tracking pixels or ad networks.</p>
       ${activeNames.length ? `<p class="muted"><strong>Currently featured:</strong> ${esc(activeNames.join(", "))}. Additional slots are open now—multiple sponsors can run at the same time.</p>` : ""}
       <div class="tier-list">
@@ -864,9 +962,9 @@ function openModal(kind) {
     const badgeEl = document.getElementById("ln-pill-action");
     try {
       await navigator.clipboard.writeText(SITE_CONFIG.lightningAddress);
-      if (statusEl) statusEl.textContent = "✓ Copied full Lightning address!";
+      if (statusEl) statusEl.textContent = "Copied full Lightning address.";
       if (pillEl) pillEl.classList.add("ln-pill-copied");
-      if (badgeEl) badgeEl.textContent = "✓ Copied";
+      if (badgeEl) badgeEl.textContent = "Copied";
       setTimeout(() => {
         if (pillEl) pillEl.classList.remove("ln-pill-copied");
         if (badgeEl) badgeEl.textContent = "Copy";
@@ -964,7 +1062,7 @@ function bindEvents() {
       sfx.click();
       state.panicMode = togglePanic.checked;
       const sub = document.getElementById("daily-clock-sub");
-      if (sub) sub.textContent = state.panicMode ? "10 Crises · 15s Clock" : "10 Crises · Untimed";
+      if (sub) sub.textContent = state.panicMode ? "10 Crises · 15s" : "10 Crises · Untimed";
     });
   }
 
@@ -1030,7 +1128,7 @@ function bindEvents() {
       });
       try {
         await navigator.clipboard.writeText(text);
-        document.getElementById("copy-feedback").textContent = "Copied scorecard to clipboard!";
+        document.getElementById("copy-feedback").textContent = "Copied scorecard to clipboard.";
       } catch {
         document.getElementById("copy-feedback").textContent = "Copy failed—screenshot the card above.";
       }
@@ -1084,12 +1182,22 @@ function initChrome() {
   const muteBtn = document.getElementById("btn-mute");
   if (muteBtn) {
     muteBtn.addEventListener("click", () => {
-      const muted = sfx.toggleMute();
-      muteBtn.textContent = muted ? "🔇" : "🔊";
-      muteBtn.setAttribute("aria-label", muted ? "Unmute sound" : "Mute sound");
-      if (!muted && sfx.chaosEnabled && state.screen === "play") sfx.startChaos();
+      sfx.toggleMute();
+      syncChaosUi();
+      if (!sfx.muted && sfx.chaosEnabled && state.screen === "play") sfx.startChaos();
     });
   }
+
+  const themeBtn = document.getElementById("btn-theme");
+  if (themeBtn) {
+    themeBtn.addEventListener("click", () => {
+      sfx.click();
+      toggleTheme();
+    });
+  }
+  window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", syncThemeUi);
+  syncThemeUi();
+  syncChaosUi();
 
   document.querySelectorAll(".footer [data-open-modal]").forEach((btn) => {
     btn.addEventListener("click", () => {
