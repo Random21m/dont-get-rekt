@@ -6,16 +6,16 @@
 
 [![DON'T GET REKT — Offline Bitcoin Self-Custody Survival Game](og-image.png)](https://random21m.github.io/dont-get-rekt/)
 
-### 🎬 Full 1080p Narrated Walkthrough Video (3m 04s · 7 Chapters)
+### 🎬 1080p Narrated Walkthrough & Promo Videos
 
 <p align="center">
-  <a href="https://www.youtube.com/watch?v=JboDPxLIFpw">
-    <img src="docs/youtube-thumbnail.png" alt="Watch the DON'T GET REKT Full 1080p Walkthrough on YouTube" width="85%">
+  <a href="docs/dont-get-rekt-tour.mp4">
+    <img src="docs/youtube-thumbnail.png" alt="Watch the DON'T GET REKT 1080p Narrated Walkthrough Video" width="85%">
   </a>
 </p>
 
-> **[▶ Watch the full walkthrough on YouTube](https://www.youtube.com/watch?v=JboDPxLIFpw)** — 7-chapter tour covering the redesigned Light & Studio Dark UI, Daily 10-Crisis Gauntlet, 14 CSPRNG procedural attack families, Sudden-Death Endless Mode, Chaos Noise Mode, and shareable report cards.
-> Direct offline copies: [`docs/dont-get-rekt-tour.mp4`](https://raw.githubusercontent.com/Random21m/dont-get-rekt/main/docs/dont-get-rekt-tour.mp4) (full walkthrough) · [`docs/dont-get-rekt-promo.mp4`](https://raw.githubusercontent.com/Random21m/dont-get-rekt/main/docs/dont-get-rekt-promo.mp4) (52s X/Nostr promo)
+> **[▶ Watch / Download the Full 1080p Walkthrough (`docs/dont-get-rekt-tour.mp4`, 3m 04s · 7 Chapters)](https://raw.githubusercontent.com/Random21m/dont-get-rekt/main/docs/dont-get-rekt-tour.mp4)** — covers the redesigned Light & Studio Dark UI, Daily 10-Crisis Gauntlet, 14 CSPRNG procedural attack families, Sudden-Death Endless Mode, Chaos Noise Mode, and shareable report cards.
+> **[▶ Watch / Download the 52s Promo (`docs/dont-get-rekt-promo.mp4`)](https://raw.githubusercontent.com/Random21m/dont-get-rekt/main/docs/dont-get-rekt-promo.mp4)** — quick highlight reel formatted for X & Nostr.
 
 ## Quick Tour
 
